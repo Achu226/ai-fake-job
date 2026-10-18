@@ -192,7 +192,7 @@ a { color: var(--brand-600); }
 [data-testid="stTab"]:hover p { color: var(--ink); }
 [data-testid="stTab"][aria-selected="true"] { background: var(--surface); box-shadow: var(--sh-2); }
 [data-testid="stTab"][aria-selected="true"] p { color: var(--brand-700); }
-[data-testid="stTabs"] [role="tablist"] + div, [data-baseweb="tab-highlight"], [data-baseweb="tab-border"] { display: none; }
+[data-baseweb="tab-highlight"], [data-baseweb="tab-border"] { display: none; }
 [data-testid="stTabPanel"] { padding-top: 1rem; animation: fadeIn .35s var(--ease) both; }
 
 /* ---------------------------------------------------------------- buttons */

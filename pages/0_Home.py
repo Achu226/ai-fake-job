@@ -76,9 +76,16 @@ with left:
 with right:
     st.subheader("Detection statistics")
     if stats["by_category"]:
+        import altair as alt
+
         order = ["Low", "Medium", "High", "Critical"]
-        st.bar_chart(pd.DataFrame({"Analyses": [stats["by_category"].get(c, 0) for c in order]}, index=order),
-                     color="#4338CA", height=220)
+        data = pd.DataFrame({"Category": order, "Analyses": [stats["by_category"].get(c, 0) for c in order]})
+        chart = alt.Chart(data).mark_bar(cornerRadiusTopLeft=6, cornerRadiusTopRight=6).encode(
+            x=alt.X("Category:N", sort=order, axis=alt.Axis(labelAngle=0, title=None)),
+            y=alt.Y("Analyses:Q", axis=alt.Axis(tickMinStep=1, title="Analyses")),
+            color=alt.Color("Category:N", sort=order, legend=None,
+                            scale=alt.Scale(domain=order, range=["#059669", "#D97706", "#EA580C", "#E11D48"])))
+        st.altair_chart(chart.properties(height=220), width="stretch")
         st.markdown(" ".join(pill(f"{k}: {v}", {"Fake": "pill-bad", "Genuine": "pill-ok"}.get(k, "pill-warn"))
                              for k, v in stats["by_prediction"].items()), unsafe_allow_html=True)
     else:
