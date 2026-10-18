@@ -158,6 +158,12 @@ still extracts PDF/DOCX/TXT and lets you type screenshot text manually.
 
 ## 9. Usage
 
+**Quick start:** double-click `start.bat` (or run `.\start.bat`). It creates `.venv` and installs the requirements
+on first run, initialises the database, offers to train the baseline models if none exist, and opens the app at
+<http://localhost:8501>. Keep the window open; press Ctrl+C in it to stop the app.
+
+Individual steps:
+
 ```powershell
 python scripts\initialize_database.py                      # create tables
 python scripts\train_baseline.py                           # clean + group-aware split + 4 ML models + profiles (~6–9 min)

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="48" viewBox="0 0 240 48">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#818CF8"/><stop offset=".55" stop-color="#A78BFA"/><stop offset="1" stop-color="#22D3EE"/>
+    </linearGradient>
+  </defs>
+  <path d="M24 3 6 10v13c0 11.5 7.7 19.6 18 22 10.3-2.4 18-10.5 18-22V10L24 3z" fill="url(#g)"/>
+  <path d="m16 24 6 6 11-12" fill="none" stroke="#0B1026" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="54" y="22" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="17" font-weight="800" fill="#FFFFFF">FraudShield</text>
+  <text x="54" y="39" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11" font-weight="600" fill="#9AA4CF" letter-spacing="1.2">RECRUITMENT · ML-DL</text>
+</svg>

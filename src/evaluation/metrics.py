@@ -89,7 +89,14 @@ def best_f1_threshold(y_true, scores) -> float:
 
 
 # ---------------------------------------------------------------- plotting (matplotlib)
-_COLORS = ["#4F46E5", "#0EA5E9", "#F59E0B", "#10B981", "#EF4444", "#8B5CF6", "#64748B"]
+_COLORS = ["#4F46E5", "#06B6D4", "#F59E0B", "#10B981", "#E11D48", "#8B5CF6", "#64748B"]
+_STYLE = {
+    "font.family": ["Segoe UI", "DejaVu Sans"], "font.size": 9, "axes.titlesize": 11,
+    "axes.titleweight": "bold", "axes.titlecolor": "#0F172A", "axes.labelcolor": "#475569",
+    "axes.edgecolor": "#CBD5E1", "xtick.color": "#64748B", "ytick.color": "#64748B",
+    "grid.color": "#E2E8F0", "grid.linestyle": "-", "axes.facecolor": "#FFFFFF", "figure.facecolor": "#FFFFFF",
+    "legend.frameon": False, "axes.prop_cycle": None,
+}
 
 
 def _fig(figsize=(5.2, 3.8)):
@@ -97,10 +104,13 @@ def _fig(figsize=(5.2, 3.8)):
 
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
+    from cycler import cycler
 
-    fig, ax = plt.subplots(figsize=figsize, dpi=110)
+    matplotlib.rcParams.update({**_STYLE, "axes.prop_cycle": cycler(color=_COLORS)})
+    fig, ax = plt.subplots(figsize=figsize, dpi=120)
     ax.spines[["top", "right"]].set_visible(False)
-    ax.grid(alpha=0.25)
+    ax.grid(alpha=0.8, lw=0.6)
+    ax.set_axisbelow(True)
     return fig, ax
 
 
@@ -108,7 +118,10 @@ def plot_confusion(cm, title: str = "Confusion matrix"):
     fig, ax = _fig((4.2, 3.6))
     ax.grid(False)
     cm = np.asarray(cm)
-    ax.imshow(cm, cmap="Blues")
+    from matplotlib.colors import LinearSegmentedColormap
+
+    cmap = LinearSegmentedColormap.from_list("brand", ["#EEF2FF", "#818CF8", "#312E81"])
+    ax.imshow(cm, cmap=cmap)
     for (i, j), v in np.ndenumerate(cm):
         ax.text(j, i, f"{v:,}", ha="center", va="center",
                 color="white" if v > cm.max() / 2 else "#111827", fontsize=12, fontweight="bold")

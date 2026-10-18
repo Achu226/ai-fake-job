@@ -1,89 +1,108 @@
 """Shared Streamlit UI building blocks: page setup, design system, cached resources and
-result rendering. All user-supplied text is HTML-escaped before it is placed in markup."""
+result rendering. All user-supplied text is HTML-escaped before it is placed in markup.
+Styles live in ``styles.css`` next to this module."""
 from __future__ import annotations
 
 import hmac
 from html import escape
+from pathlib import Path
 
 import streamlit as st
 
 import config
 
-CSS = """
-<style>
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
-:root { --ink:#1E293B; --muted:#64748B; --line:#E2E8F0; --card:#FFFFFF; --brand:#4338CA; --brand-soft:#EEF2FF;
-        --fake:#DC2626; --fake-soft:#FEF2F2; --ok:#059669; --ok-soft:#ECFDF5; --warn:#D97706; --warn-soft:#FFFBEB; }
-html, body, [class*="css"], .stMarkdown, .stText { font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif; }
-.block-container { padding-top: 1.6rem; max-width: 1280px; }
-h1, h2, h3 { letter-spacing: -0.01em; color: var(--ink); }
-.app-hero { background: linear-gradient(120deg, #312E81 0%, #4338CA 55%, #0EA5E9 120%); color: #fff;
-            border-radius: 18px; padding: 26px 30px; margin-bottom: 18px; }
-.app-hero h1 { color:#fff; font-size: 1.75rem; margin: 0 0 6px 0; }
-.app-hero p { color: #E0E7FF; margin: 0; font-size: 0.98rem; }
-.card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px;
-        box-shadow: 0 1px 2px rgba(15,23,42,0.04); margin-bottom: 12px; }
-.card h4 { margin: 0 0 8px 0; font-size: 0.95rem; color: var(--ink); }
-.muted { color: var(--muted); font-size: 0.88rem; }
-.pill { display:inline-block; padding: 3px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 600;
-        border: 1px solid transparent; margin: 2px 4px 2px 0; }
-.pill-ok { background: var(--ok-soft); color: var(--ok); border-color: #A7F3D0; }
-.pill-bad { background: var(--fake-soft); color: var(--fake); border-color: #FECACA; }
-.pill-warn { background: var(--warn-soft); color: var(--warn); border-color: #FDE68A; }
-.pill-info { background: var(--brand-soft); color: var(--brand); border-color: #C7D2FE; }
-.pill-grey { background: #F1F5F9; color: #475569; border-color: #E2E8F0; }
-.verdict { border-radius: 16px; padding: 20px 22px; border: 1px solid var(--line); background: #fff; }
-.verdict .label { font-size: 0.8rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
-.verdict .value { font-size: 2rem; font-weight: 700; line-height: 1.15; }
-.v-fake { border-left: 6px solid var(--fake); } .v-fake .value { color: var(--fake); }
-.v-ok { border-left: 6px solid var(--ok); } .v-ok .value { color: var(--ok); }
-.v-warn { border-left: 6px solid var(--warn); } .v-warn .value { color: var(--warn); }
-.gauge { height: 14px; border-radius: 999px; background: linear-gradient(90deg,#10B981 0%,#FBBF24 45%,#F97316 70%,#DC2626 100%);
-         position: relative; margin: 10px 0 4px 0; }
-.gauge .marker { position: absolute; top: -5px; width: 4px; height: 24px; background: #0F172A; border-radius: 2px; }
-.gauge-scale { display:flex; justify-content: space-between; font-size: 0.72rem; color: var(--muted); }
-.ind { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin-bottom: 8px; background:#fff; }
-.ind .head { font-weight: 600; font-size: 0.92rem; }
-.ind .ev { font-family: ui-monospace, 'Cascadia Code', monospace; font-size: 0.8rem; background: #F8FAFC;
-           border-radius: 8px; padding: 6px 8px; margin-top: 6px; color: #334155; white-space: pre-wrap; }
-.disclaimer { background: #F8FAFC; border: 1px dashed #CBD5E1; border-radius: 12px; padding: 12px 14px;
-              font-size: 0.85rem; color: #475569; }
-.timeline-item { border-left: 3px solid var(--line); padding: 4px 0 12px 16px; position: relative; }
-.timeline-item:before { content:''; position:absolute; left:-8px; top:6px; width:13px; height:13px; border-radius:50%;
-                        background: var(--dot, #94A3B8); border: 2px solid #fff; box-shadow: 0 0 0 1px var(--line); }
-section[data-testid="stSidebar"] { background: #FFFFFF; border-right: 1px solid var(--line); }
-div[data-testid="stMetric"] { background:#fff; border:1px solid var(--line); border-radius: 14px; padding: 12px 16px; }
-div[data-testid="stMetricValue"] { font-size: 1.55rem; }
-div[data-testid="stMetricValue"] > div { overflow: visible; text-overflow: clip; }
-</style>
-"""
+STYLES_PATH = Path(__file__).with_name("styles.css")
 
+PAGE_SECTIONS = {
+    "Analyze Job": "Detect", "Screenshot & Document Scanner": "Detect", "Recruitment Message Analyzer": "Detect",
+    "Model Training": "Models & Research", "Model Evaluation": "Models & Research", "Research Lab": "Models & Research",
+    "Review Center": "Investigation", "Scam Evidence Timeline": "Investigation",
+    "Privacy-Safe Case Matching": "Investigation", "Reports & Exports": "Administration",
+    "Settings & System Information": "Administration",
+}
 PREDICTION_STYLE = {"Fake": ("v-fake", "pill-bad"), "Genuine": ("v-ok", "pill-ok"),
                     "Needs Review": ("v-warn", "pill-warn")}
 CATEGORY_PILL = {"Low": "pill-ok", "Medium": "pill-warn", "High": "pill-bad", "Critical": "pill-bad"}
+CATEGORY_COLOR = {"Low": "#059669", "Medium": "#D97706", "High": "#EA580C", "Critical": "#E11D48"}
 SEVERITY_PILL = {"high": "pill-bad", "medium": "pill-warn", "low": "pill-grey"}
-EVIDENCE_DOT = {"automated_finding": "#4338CA", "user_allegation": "#D97706", "verified_evidence": "#059669",
+SEVERITY_CLASS = {"high": "sev-high", "medium": "sev-medium", "low": "sev-low"}
+ACTION_ICON = {"Proceed Carefully": "✅", "Verify Independently": "🔍", "Avoid Payment and Verify": "⛔",
+               "Submit for Review": "🧑‍⚖️"}
+EVIDENCE_DOT = {"automated_finding": "#4F46E5", "user_allegation": "#D97706", "verified_evidence": "#059669",
                 "human_review": "#0EA5E9", "system": "#94A3B8"}
 
 
-def setup_page(title: str, icon: str = "🛡️", subtitle: str | None = None, hero: bool = False) -> None:
+# ------------------------------------------------------------------ page scaffolding
+@st.cache_data(show_spinner=False)
+def _stylesheet(mtime: float) -> str:
+    return STYLES_PATH.read_text(encoding="utf-8")
+
+
+def inject_styles() -> None:
+    st.markdown(f"<style>{_stylesheet(STYLES_PATH.stat().st_mtime)}</style>", unsafe_allow_html=True)
+
+
+def setup_page(title: str, icon: str = "🛡️", subtitle: str | None = None, hero: bool = False,
+               hero_chips: list[tuple[str, str]] | None = None) -> None:
     st.set_page_config(page_title=f"{title} · Fraud Detection", page_icon=icon, layout="wide")
-    st.markdown(CSS, unsafe_allow_html=True)
+    inject_styles()
     config.ensure_directories()
     _init_db()
     with st.sidebar:
-        st.markdown(f"**🛡️ Recruitment Fraud Detection**  \n<span class='muted'>v{config.APP_VERSION} · "
-                    "Hybrid ML-DL</span>", unsafe_allow_html=True)
+        st.markdown(_sidebar_status(), unsafe_allow_html=True)
         st.text_input("Your name (recorded in the audit log)", key="actor_name", placeholder="e.g. Reviewer A")
     if hero:
-        st.markdown(f"<div class='app-hero'><h1>{escape(title)}</h1><p>{escape(subtitle or '')}</p></div>",
-                    unsafe_allow_html=True)
+        chips = "".join(f"<div class='hero-chip'><b>{escape(v)}</b>{escape(k)}</div>" for k, v in (hero_chips or []))
+        st.markdown(f"<div class='app-hero'><span class='badge'>🛡️ v{config.APP_VERSION} · Hybrid ML-DL · runs fully "
+                    f"offline</span><h1>{escape(title)}</h1><p>{escape(subtitle or '')}</p>"
+                    f"<div class='hero-chips'>{chips}</div></div>", unsafe_allow_html=True)
     else:
-        st.title(f"{icon} {title}")
-        if subtitle:
-            st.caption(subtitle)
+        crumb = PAGE_SECTIONS.get(title, "Platform")
+        sub = f"<p>{escape(subtitle)}</p>" if subtitle else ""
+        st.markdown(f"<div class='page-head'><div class='icon'>{icon}</div><div><div class='crumb'>{escape(crumb)}</div>"
+                    f"<h1>{escape(title)}</h1>{sub}</div></div>", unsafe_allow_html=True)
 
 
+@st.cache_data(ttl=300, show_spinner=False)
+def _ocr_available() -> bool:
+    from src.documents.ocr import tesseract_status
+
+    return bool(tesseract_status().get("available"))
+
+
+def _sidebar_status() -> str:
+    from src.models import registry
+
+    def row(label, ok, text_ok="Ready", text_off="Not trained", warn=False):
+        dot = "dot-ok" if ok else ("dot-warn" if warn else "dot-off")
+        return (f"<div class='row'><span>{label}</span><span><i class='dot {dot}'></i>"
+                f"{text_ok if ok else text_off}</span></div>")
+
+    try:
+        prod = {r: registry.production_meta(r) is not None for r in ("ml_text", "dl", "lstm")}
+    except Exception:
+        prod = {"ml_text": False, "dl": False, "lstm": False}
+    try:
+        from src.database.repository import prediction_stats
+
+        pending = prediction_stats()["pending_reviews"]
+    except Exception:
+        pending = 0
+    return ("<div class='side-card'>"
+            + row("ML model", prod["ml_text"]) + row("Transformer", prod["dl"])
+            + row("BiLSTM", prod["lstm"], text_off="Optional")
+            + row("Tesseract OCR", _ocr_available(), "Available", "Not installed", warn=True)
+            + row("Pending reviews", pending == 0, "0", str(pending), warn=True)
+            + "</div>")
+
+
+def footer() -> None:
+    st.markdown(f"<div class='app-footer'><span>🛡️ {escape(config.APP_NAME)} · v{config.APP_VERSION}</span>"
+                "<span>Automated risk assessments are not proof of fraud — verify independently.</span></div>",
+                unsafe_allow_html=True)
+
+
+# ------------------------------------------------------------------ cached resources
 @st.cache_resource(show_spinner=False)
 def _init_db():
     from src.database.connection import init_db
@@ -138,12 +157,14 @@ def require_admin() -> bool:
     return False
 
 
+# ------------------------------------------------------------------ small elements
 def pill(text: str, kind: str = "pill-info") -> str:
     return f"<span class='pill {kind}'>{escape(str(text))}</span>"
 
 
-def card(title: str, body_html: str) -> None:
-    st.markdown(f"<div class='card'><h4>{escape(title)}</h4>{body_html}</div>", unsafe_allow_html=True)
+def card(title: str, body_html: str, step: str | None = None) -> None:
+    badge = f"<div class='step'>{escape(step)}</div>" if step else ""
+    st.markdown(f"<div class='card'>{badge}<h4>{escape(title)}</h4>{body_html}</div>", unsafe_allow_html=True)
 
 
 def empty_state(message: str, icon: str = "ℹ️") -> None:
@@ -159,62 +180,83 @@ def show_fig(fig) -> None:
 
 def gauge(risk: float) -> str:
     pos = max(0.0, min(100.0, float(risk)))
-    return (f"<div class='gauge'><div class='marker' style='left:calc({pos}% - 2px)'></div></div>"
-            "<div class='gauge-scale'><span>0 Low</span><span>25</span><span>50</span><span>75</span><span>100 Critical</span></div>")
+    return (f"<div class='gauge'><div class='marker' style='left:{pos}%'></div></div>"
+            "<div class='gauge-scale'><span>LOW</span><span>MEDIUM</span><span>HIGH</span><span>CRITICAL</span></div>")
+
+
+def risk_ring(risk: float, category: str) -> str:
+    color = CATEGORY_COLOR.get(category, "#4F46E5")
+    return (f"<div class='ring-holder'><div class='ring' style='--target:{float(risk):.1f};--c:{color}'></div>"
+            f"<div class='num'><div>{risk:.0f}<small>/ 100</small></div></div></div>")
+
+
+# ------------------------------------------------------------------ analysis result
+def _verdict_html(d: dict) -> str:
+    vclass, _ = PREDICTION_STYLE.get(d["prediction"], ("v-warn", "pill-warn"))
+    action = d["recommended_action"]
+    main = (f"<div class='vcard v-main {vclass}'><div class='label'>Prediction</div>"
+            f"<div class='value'>{escape(d['prediction'])}</div>"
+            f"<div class='sub'>{escape(d['risk_category'])} risk · uncertainty {escape(d['uncertainty_status'])}</div>"
+            f"<div class='action'>{ACTION_ICON.get(action, '•')} {escape(action)}</div></div>")
+    risk = (f"<div class='vcard'><div class='ring-wrap'>{risk_ring(d['risk_score'], d['risk_category'])}<div>"
+            f"<div class='label'>Risk score</div>"
+            f"<div style='margin-top:6px'>{pill(d['risk_category'] + ' risk', CATEGORY_PILL[d['risk_category']])}</div>"
+            f"<div class='sub'>Indicator score {d['indicator_score']:.2f}</div></div></div>{gauge(d['risk_score'])}</div>")
+    if d["model_score"] is None:
+        conf = ("<div class='vcard'><div class='label'>Model confidence</div><div class='value' style='font-size:1.4rem'>"
+                "No model</div><div class='sub'>Indicators only — train a model on the Model Training page.</div></div>")
+    else:
+        score, thr = float(d["model_score"]), float(d["threshold"] or 0.5)
+        conf = (f"<div class='vcard'><div class='label'>Model confidence</div>"
+                f"<div class='value' style='font-size:1.8rem'>{score:.3f}</div>"
+                f"<div class='conf-bar'><div class='fill' style='width:{score * 100:.1f}%'></div>"
+                f"<div class='thr' style='left:{thr * 100:.1f}%' title='decision threshold'></div></div>"
+                f"<div class='sub'>{escape(d['score_label'])} · threshold {thr:.3f}</div></div>")
+    return f"<div class='verdict-grid'>{main}{risk}{conf}</div>"
 
 
 def render_result(result: dict) -> None:
     d = result["decision"]
-    vclass, _ = PREDICTION_STYLE.get(d["prediction"], ("v-warn", "pill-warn"))
-    c1, c2, c3 = st.columns([1.15, 1.35, 1.2])
-    with c1:
-        st.markdown(f"<div class='verdict {vclass}'><div class='label'>Prediction</div><div class='value'>"
-                    f"{escape(d['prediction'])}</div><div class='muted' style='margin-top:6px'>Recommended action</div>"
-                    f"<div style='font-weight:600'>{escape(d['recommended_action'])}</div></div>", unsafe_allow_html=True)
-    with c2:
-        st.markdown(f"<div class='verdict'><div class='label'>Risk score</div><div class='value'>{d['risk_score']:.0f}"
-                    f"<span class='muted' style='font-size:1rem'> / 100</span></div>{gauge(d['risk_score'])}"
-                    f"<div style='margin-top:8px'>{pill(d['risk_category'] + ' risk', CATEGORY_PILL[d['risk_category']])}"
-                    f"</div></div>", unsafe_allow_html=True)
-    with c3:
-        ms = "n/a" if d["model_score"] is None else f"{d['model_score']:.3f}"
-        thr = "n/a" if d["threshold"] is None else f"{d['threshold']:.3f}"
-        st.markdown(f"<div class='verdict'><div class='label'>Model confidence</div><div class='value' style='font-size:1.5rem'>"
-                    f"{ms}</div><div class='muted'>{escape(d['score_label'])}</div><div class='muted'>Decision threshold "
-                    f"{thr} · uncertainty: <b>{escape(d['uncertainty_status'])}</b></div></div>", unsafe_allow_html=True)
+    st.markdown(_verdict_html(d), unsafe_allow_html=True)
 
     if d["review_reasons"]:
         st.warning("**Why this needs human review:**\n\n" + "\n".join(f"- {r}" for r in d["review_reasons"]))
 
-    left, right = st.columns([1.5, 1])
+    left, right = st.columns([1.5, 1], gap="large")
     with left:
-        st.markdown("#### Fraud indicators and evidence")
+        st.markdown(f"#### Fraud indicators and evidence &nbsp;{pill(str(len(d['indicators'])), 'pill-grey')}",
+                    unsafe_allow_html=True)
         if not d["indicators"]:
             st.markdown("<div class='muted'>No rule-based indicators matched. This does not mean the listing is safe.</div>",
                         unsafe_allow_html=True)
-        for ind in d["indicators"]:
+        for i, ind in enumerate(d["indicators"]):
             tags = pill(ind["severity"].upper(), SEVERITY_PILL[ind["severity"]]) + pill(ind["category"], "pill-info")
             if ind["weak"]:
                 tags += pill("weak signal", "pill-grey")
             if ind["experimental"]:
                 tags += pill("experimental", "pill-grey")
             ev = "".join(f"<div class='ev'>{escape(e)}</div>" for e in ind["evidence"][:3])
-            st.markdown(f"<div class='ind'><div class='head'>{escape(ind['description'])}</div>{tags}{ev}</div>",
-                        unsafe_allow_html=True)
+            st.markdown(f"<div class='ind {SEVERITY_CLASS[ind['severity']]}' style='animation-delay:{min(i, 10) * 0.04:.2f}s'>"
+                        f"<div class='head'>{escape(ind['description'])}</div>{tags}{ev}</div>", unsafe_allow_html=True)
     with right:
         st.markdown("#### Verify independently")
-        st.markdown("\n".join(f"- {s}" for s in d["verification_steps"][:7]))
+        steps = "".join(f"<li>{escape(s)}</li>" for s in d["verification_steps"][:7])
+        st.markdown(f"<ol class='steps'>{steps}</ol>", unsafe_allow_html=True)
         st.markdown("#### Models used")
         comps = result.get("components", {})
         if comps:
+            rows = ""
             for key, c in comps.items():
                 w = result.get("weights", {}).get(key)
-                st.markdown(f"{pill(key.upper())} `{c['name']}` raw score **{c['raw']:.3f}** "
-                            f"(threshold {c['threshold']:.3f}{', weight ' + format(w, '.2f') if w is not None else ''})",
-                            unsafe_allow_html=True)
+                weight = f" · weight {w:.2f}" if w is not None else ""
+                rows += (f"<div class='model-row'><div>{pill(key.upper())}<div class='name'>{escape(c['name'])}</div>"
+                         f"<div class='muted' style='font-size:.75rem'>threshold {c['threshold']:.3f}{weight}</div></div>"
+                         f"<div style='text-align:right'><div class='score'>{c['raw']:.3f}</div>"
+                         f"<div class='mini-bar'><span style='width:{c['raw'] * 100:.0f}%'></span></div></div></div>")
+            st.markdown(rows, unsafe_allow_html=True)
             if d["model_agreement"]:
                 ag = d["model_agreement"]
-                st.markdown(pill("Models agree" if ag["agree"] else "Models disagree",
+                st.markdown(pill("✓ Models agree" if ag["agree"] else "⚠ Models disagree",
                                  "pill-ok" if ag["agree"] else "pill-warn"), unsafe_allow_html=True)
         else:
             st.markdown("<span class='muted'>No trained model available.</span>", unsafe_allow_html=True)
@@ -227,25 +269,26 @@ def render_result(result: dict) -> None:
                 f"Romanised markers: {lang.get('romanised_hits') or 'none'}")
     if result.get("domain"):
         dom = result["domain"]
-        with st.expander(f"Website / domain checks — {dom.get('hostname') or dom.get('input_value')}"):
+        with st.expander(f"🌐 Website / domain checks — {dom.get('hostname') or dom.get('input_value')}"):
             for f in dom["findings"]:
                 st.markdown(f"- {pill(f['severity'], SEVERITY_PILL.get(f['severity'], 'pill-grey'))} {escape(f['finding'])}",
                             unsafe_allow_html=True)
             for u in dom["unavailable_checks"]:
                 st.markdown(f"- <span class='muted'>{escape(u)}</span>", unsafe_allow_html=True)
     if d["notes"]:
-        with st.expander("Limitations and notes for this assessment"):
+        with st.expander("📝 Limitations and notes for this assessment"):
             for n in d["notes"]:
                 st.markdown(f"- {n}")
     if result.get("related_cases"):
-        with st.expander(f"Possibly related cases ({len(result['related_cases'])})"):
+        with st.expander(f"🔗 Possibly related cases ({len(result['related_cases'])})"):
             for rc in result["related_cases"]:
                 st.markdown(f"**{escape(rc['title'] or rc['listing_id'])}** · `{rc['listing_id']}` · score {rc['score']:.2f} "
                             f"({rc['confidence']})  \n" + "  \n".join(f"– {escape(r)}" for r in rc["reasons"]))
             st.caption("A match means 'possibly related', not that the companies are identical or fraudulent.")
     if result.get("listing_id"):
         st.caption(f"Saved as listing `{result['listing_id']}` · submission `{result['submission_id']}`")
-    st.markdown(f"<div class='disclaimer'>⚠️ {escape(d['disclaimer'])}</div>", unsafe_allow_html=True)
+    st.markdown(f"<div class='disclaimer'><span>⚠️</span><span>{escape(d['disclaimer'])}</span></div>",
+                unsafe_allow_html=True)
 
 
 def mode_selector(key: str = "mode") -> str:

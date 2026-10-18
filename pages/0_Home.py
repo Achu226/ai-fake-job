@@ -7,17 +7,27 @@ from src.data.store import list_prepared
 from src.database import repository as repo
 from src.models import registry
 from src.models.hybrid_model import load_profiles
-from src.ui.components import card, empty_state, get_manager, pill, setup_page
+from src.ui.components import card, empty_state, footer, get_manager, pill, setup_page
 
-setup_page(config.APP_NAME, "🛡️", hero=True,
+stats = repo.prediction_stats()
+datasets = list_prepared()
+ds = datasets[0] if datasets else None
+profiles = load_profiles()
+chips = []
+if profiles:
+    best_id, best = max(profiles.items(), key=lambda kv: kv[1]["test_metrics"]["average_precision"] or 0)
+    chips.append((f" best test AP ({best_id})", f"{best['test_metrics']['average_precision']:.3f}"))
+    chips.append((" precision at its threshold", f"{best['test_metrics']['precision']:.2f}"))
+if ds:
+    chips.append((" labeled postings", f"{ds['rows_after_cleaning']:,}"))
+chips.append((" calibrated scoring profiles", str(len(profiles))))
+
+setup_page(config.APP_NAME, "🛡️", hero=True, hero_chips=chips,
            subtitle="Analyse job advertisements, recruiter messages, screenshots and documents for recruitment-fraud "
                     "risk using transparent indicators, classical ML and a fine-tuned transformer — with human "
                     "review, evidence timelines and reproducible research experiments.")
 
 manager = get_manager()
-stats = repo.prediction_stats()
-datasets = list_prepared()
-ds = datasets[0] if datasets else None
 
 c1, c2, c3, c4 = st.columns(4)
 if ds:
@@ -53,7 +63,6 @@ with left:
     st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch",
                  column_config={"Test AP": st.column_config.NumberColumn(format="%.3f"),
                                 "Test recall": st.column_config.NumberColumn(format="%.3f")})
-    profiles = load_profiles()
     if profiles:
         st.caption("Validation-calibrated scoring profiles (metrics on the untouched test split):")
         st.dataframe(pd.DataFrame([{"Profile": pid, "Weights": ", ".join(f"{k} {v:.2f}" for k, v in p["weights"].items()),
@@ -86,12 +95,13 @@ else:
 st.subheader("How it works")
 a, b, c = st.columns(3)
 with a:
-    card("1 · Evidence", "<div class='muted'>Transparent rules flag payment requests, personal-data requests, off-platform "
-         "contact, urgency, unrealistic pay, domain issues and missing information — each with the matched text.</div>")
+    card("Evidence", "<div class='muted'>Transparent rules flag payment requests, personal-data requests, off-platform "
+         "contact, urgency, unrealistic pay, domain issues and missing information — each with the matched text.</div>",
+         step="1")
 with b:
-    card("2 · Hybrid models", "<div class='muted'>TF-IDF + Logistic Regression / Linear SVM / Random Forest / XGBoost and a "
-         "fine-tuned DistilBERT. Weights, calibration and thresholds are tuned on validation data only.</div>")
+    card("Hybrid models", "<div class='muted'>TF-IDF + Logistic Regression / Linear SVM / Random Forest / XGBoost and a "
+         "fine-tuned DistilBERT. Weights, calibration and thresholds are tuned on validation data only.</div>", step="2")
 with c:
-    card("3 · Decision & review", "<div class='muted'>Risk score, category, recommended action and an explicit "
-         "<b>Needs Review</b> status for uncertain or conflicting cases, routed to human reviewers.</div>")
-st.caption("AI predictions are not definitive proof of fraud. Always verify employers through official channels.")
+    card("Decision & review", "<div class='muted'>Risk score, category, recommended action and an explicit "
+         "<b>Needs Review</b> status for uncertain or conflicting cases, routed to human reviewers.</div>", step="3")
+footer()

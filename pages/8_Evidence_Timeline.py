@@ -26,18 +26,21 @@ st.markdown(legend, unsafe_allow_html=True)
 
 left, right = st.columns([1.5, 1])
 with left:
-    st.markdown("#### Events")
-    for ev in events:
+    st.markdown(f"#### Events &nbsp;{pill(str(len(events)), 'pill-grey')}", unsafe_allow_html=True)
+    items = []
+    for i, ev in enumerate(events):
         payload = ev.get("payload") or {}
         extra = ""
         if ev["event_type"] == "evidence_upload":
-            extra = f"<div class='muted'>SHA-256 {escape(payload.get('sha256', '')[:20])}… · {payload.get('bytes', 0):,} bytes</div>"
+            extra = f"<div class='meta'>SHA-256 {escape(payload.get('sha256', '')[:20])}… · {payload.get('bytes', 0):,} bytes</div>"
         if ev.get("model_version"):
-            extra += f"<div class='muted'>model: {escape(ev['model_version'])}</div>"
-        st.markdown(f"<div class='timeline-item' style='--dot:{EVIDENCE_DOT.get(ev['evidence_class'], '#94A3B8')}'>"
-                    f"<div class='muted'>{escape(ev['created_at'])} · {escape(ev['event_type'])} · by "
-                    f"{escape(ev['actor'] or 'unknown')}</div><div>{escape(ev['summary'])}</div>"
-                    f"{pill(ev['evidence_class_label'], 'pill-grey')}{extra}</div>", unsafe_allow_html=True)
+            extra += f"<div class='meta'>model: {escape(ev['model_version'])}</div>"
+        items.append(f"<div class='timeline-item' style='--dot:{EVIDENCE_DOT.get(ev['evidence_class'], '#94A3B8')};"
+                     f"animation-delay:{min(i, 12) * 0.04:.2f}s'><div class='box'>"
+                     f"<div class='meta'>{escape(ev['created_at'])} · {escape(ev['event_type'])} · by "
+                     f"{escape(ev['actor'] or 'unknown')}</div><div style='margin:4px 0 6px;font-weight:500'>"
+                     f"{escape(ev['summary'])}</div>{pill(ev['evidence_class_label'], 'pill-grey')}{extra}</div></div>")
+    st.markdown(f"<div class='timeline'>{''.join(items)}</div>", unsafe_allow_html=True)
     risk = [e for e in events if e["event_type"] == "prediction"]
     if len(risk) > 1:
         st.markdown("#### Risk score history")

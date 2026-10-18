@@ -1,5 +1,9 @@
 """Entry point and page router.  Launch with:  streamlit run app.py"""
+from pathlib import Path
+
 import streamlit as st
+
+ASSETS = Path(__file__).resolve().parent / "assets"
 
 PAGES = {
     "Overview": [st.Page("pages/0_Home.py", title="Home Dashboard", icon="🏠", default=True)],
@@ -24,4 +28,5 @@ PAGES = {
     ],
 }
 
+st.logo(str(ASSETS / "logo.svg"), size="large", icon_image=str(ASSETS / "logo_icon.svg"))
 st.navigation(PAGES).run()
