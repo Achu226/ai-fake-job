@@ -1,0 +1,37 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Secrets
+.env
+.streamlit/secrets.toml
+artifacts/.privacy_key
+
+# Data (download separately; may contain personal data)
+data/raw/*.csv
+data/raw/uploads/
+data/processed/
+data/external_test/
+data/reviewed_labels/
+data/evidence/
+data/images/
+data/*.db
+data/*.db-*
+
+# Trained models and generated outputs (reproducible from scripts)
+artifacts/ml/
+artifacts/dl/
+artifacts/hybrid/
+artifacts/registry.json
+artifacts/runtime_settings.json
+reports/
+logs/
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
