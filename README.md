@@ -176,6 +176,9 @@ python scripts\evaluate_models.py                          # rebuild calibrated 
 python scripts\evaluate_models.py --experiments            # + cost, adversarial, domain-shift, limited-data experiments
 streamlit run app.py                                       # launch the app at http://localhost:8501
 python scripts\train_social.py                             # recruiter-profile models (~30 s, CPU)
+python scripts\make_poster_dataset.py                      # 2,598 synthetic job posters from EMSCAD (~1.5 min)
+python scripts\train_poster_cnn.py                         # poster CNN (~3 min on GPU)
+python scripts\evaluate_posters.py                         # CNN vs OCR + text models on the test posters
 python -m pytest                                           # run the automated tests
 ```
 
@@ -186,10 +189,39 @@ saved as `data/raw/social/instafake_fakeAccountData.json` / `instafake_realAccou
 an independent external score. Measured: XGBoost test AP 0.999 (same-dataset split, optimistic) and InstaFake AUC
 0.98 / PyTorch MLP AUC 0.99 (independent data).
 
+**REST API.** Double-click `start_api.bat` (or `.venv\Scripts\python -m uvicorn api:app --port 8000`) and open
+<http://127.0.0.1:8000/docs> to try every endpoint; Postman can import <http://127.0.0.1:8000/openapi.json>.
+Endpoints: `GET /health`, `POST /v1/job`, `POST /v1/message`, `POST /v1/poster` (image upload, `use_llm=true` adds
+the vision LLM), `POST /v1/profile`, `GET /v1/report/{submission_id}.pdf`. Add `?save=false` to score without storing.
+The API listens on this computer only; set `API_KEY` in `.env` to require an `X-API-Key` header.
+
+**Domain age (RDAP/WHOIS).** When a company website is given, its registration date and registrar are looked up via
+public RDAP (rdap.org), the successor of WHOIS. A domain younger than 180 days is a warning sign. Only the domain name
+is sent; switch it off under Settings → System.
+
+**Drift monitor.** Models → Drift monitor compares recent checks with the training data (text length) and with the
+production models' own test-set scores, using the population stability index (PSI: < 0.10 stable, > 0.25 retrain). It
+links to retraining with reviewer-confirmed cases and can start a full ML retrain in the background.
+
+**Complaint report.** Every result has "Download complaint report (PDF)" (verdict, warning signs with the matching
+words, website checks, masked content, where to report: cybercrime.gov.in / helpline 1930) and a ready-to-paste
+complaint text. Phone numbers, e-mails and IDs stay masked; victims add them from their own screenshots.
+
 **Local LLM (optional).** Install Ollama (<https://ollama.com>) and run `ollama pull qwen3.5:4b` (a vision model, so it
 can also read posters). Choose another model under Settings → Local LLM. Without a GPU an answer takes 20–90 s.
 
 **OCR.** Install Tesseract: `winget install UB-Mannheim.TesseractOCR`.
+
+**Job-poster images.** No public labeled dataset of fake vs real job-poster images exists (searched Kaggle, Hugging
+Face, Roboflow and papers; all fake-job datasets are text), and collecting real scam posters would copy real people's
+phone numbers. `make_poster_dataset.py` therefore renders the text of real EMSCAD postings (all 866 fraudulent plus
+1,732 sampled genuine) as posters in `data/images/{fraudulent,genuine}/`. Each poster keeps its posting's
+train/val/test split, and colours, fonts and layouts are drawn independently of the label, so the only class signal is
+the text. Result on the 372 test posters: the pixel-only CNN is at chance (ROC-AUC 0.50, AP 0.36 vs a base rate of
+0.33): it cannot read the words. Tesseract OCR + the production text models on the same posters reach AP 0.872,
+ROC-AUC 0.923, precision 0.95 and recall 0.45 at the profile threshold (mean OCR confidence 89.5%; recall is lower
+than on full adverts because a poster shows only part of the posting). This is why the Poster Check page judges posters by OCR +
+text models and keeps the CNN out of the verdict.
 
 Useful options: `train_baseline.py --reuse-split --models logreg linear_svm --no-group-split`,
 `train_transformer.py --batch-size 8 --max-length 192 --max-train-samples 2000 --cpu`.
@@ -322,13 +354,13 @@ page with `streamlit.testing`.
   are unvalidated and routed to review; code-mixed rules are marked experimental.
 * No independent second fake-job dataset with compatible labels was available offline; Protocol A is fully implemented
   and tested with synthetic data, and Protocol B (domain shift) provides real cross-domain evidence.
-* No labeled screenshot dataset → CNN not operational; logo matching needs verified reference logos and its thresholds
-  are heuristic.
+* No labeled real-world poster/screenshot image dataset: the CNN is trained on synthetic posters only, scores at chance
+  there and is not used for verdicts; logo matching needs verified reference logos and its thresholds are heuristic.
 * Domain age / WHOIS / reputation are **not** checked (no authorized data source configured) and are reported as such.
 * The rule weights and risk-score blend are expert heuristics, not learned parameters.
 * Tesseract is an external dependency; OCR quality varies with screenshot quality.
-* Poster checking has no labeled poster dataset: posters are judged by their text (OCR/LLM), QR links and poster rules,
-  not by a trained image model.
+* Posters are judged by their text (OCR/LLM), QR links and poster rules. The synthetic poster test measures the OCR
+  pipeline on clean rendered images; real phone photos (blur, angle, stylised fonts) will read worse.
 * The profile model learned *fake accounts* in general from Instagram metadata; recruitment-specific evidence comes from
   the bio/handle/link rules. Profiles are typed in by the user — the app never logs in to or scrapes social networks.
 * The local LLM can be wrong or overconfident; it is shown as a second opinion only.

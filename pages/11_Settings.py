@@ -35,6 +35,12 @@ with tab_sys:
     if not config.get_secret("ADMIN_ACCESS_CODE"):
         st.caption("Admin pages are open because no ADMIN_ACCESS_CODE is set in .env. That is fine on your own "
                    "computer; set one before sharing the app.")
+    rdap = st.toggle("Look up the company website's registration date online (RDAP/WHOIS). Sends only the domain "
+                     "name to rdap.org and the domain's registry.", value=s["domain"]["rdap_lookup"])
+    if rdap != s["domain"]["rdap_lookup"]:
+        config.save_settings({"domain": {"rdap_lookup": rdap}})
+        audit("settings_changed", actor(), "domain", {"rdap_lookup": rdap})
+        st.toast("Saved.")
     st.markdown("**Paths**")
     st.dataframe(pd.DataFrame([{"item": k, "path": relative_to_base(v)} for k, v in {
         "Raw datasets": config.RAW_DIR, "Processed datasets": config.PROCESSED_DIR,

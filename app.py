@@ -23,6 +23,7 @@ PAGES = {
         st.Page("pages/4_Model_Training.py", title="Training", icon=":material/model_training:"),
         st.Page("pages/5_Model_Evaluation.py", title="Evaluation", icon=":material/query_stats:"),
         st.Page("pages/6_Research_Lab.py", title="Research lab", icon=":material/science:"),
+        st.Page("pages/14_Drift_Monitor.py", title="Drift monitor", icon=":material/monitoring:"),
     ],
     "Admin": [
         st.Page("pages/10_Reports.py", title="Reports & exports", icon=":material/download:"),

@@ -66,6 +66,78 @@ def case_report(submission_id: str) -> dict:
     }
 
 
+REPORT_HELP = ("India: file a complaint at the National Cyber Crime Reporting Portal (https://cybercrime.gov.in) or "
+               "call the cyber-fraud helpline 1930, especially if money was paid (the first hours matter). "
+               "Elsewhere: report to your national cybercrime or consumer-fraud authority.")
+
+
+def complaint_summary(result: dict) -> str:
+    """Plain text a victim can paste into a complaint form. Identifiers stay masked."""
+    d = result["decision"]
+    signs = "\n".join(f"- {i['description']} (e.g. \"{i['evidence'][0]}\")" if i["evidence"] else f"- {i['description']}"
+                      for i in d["indicators"] if not i["weak"])
+    return (f"I received a suspicious job offer ({result.get('source_type', 'job advert')}). An automated check on "
+            f"{d['timestamp'][:10]} rated it {d['prediction']} with risk {d['risk_score']:.0f}/100 "
+            f"({d['risk_category']}).\n\nWarning signs found:\n{signs or '- none of the strong rules matched'}\n\n"
+            f"Reference: listing {result.get('listing_id', '-')}, submission {result.get('submission_id', '-')}.\n"
+            "[Add: the recruiter's phone numbers, e-mail, UPI ID / bank details, website and any amount paid, "
+            "copied from your own screenshots.]")
+
+
+def complaint_pdf(result: dict) -> bytes:
+    """One-page-ish PDF of a check for a complaint or a reviewer. Uses only masked/redacted data."""
+    from xml.sax.saxutils import escape
+
+    from reportlab.lib import colors
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.styles import getSampleStyleSheet
+    from reportlab.lib.units import mm
+    from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+
+    d = result["decision"]
+    styles = getSampleStyleSheet()
+    body, small = styles["BodyText"], styles["BodyText"].clone("small", fontSize=8, leading=10)
+
+    def p(text, style=body):
+        return Paragraph(escape(str(text)).replace("\n", "<br/>"), style)
+
+    story = [Paragraph("Recruitment fraud check - complaint support report", styles["Title"]),
+             p(f"Generated {utc_iso()} by FraudShield v{config.APP_VERSION}", small), Spacer(1, 4 * mm)]
+    rows = [["Verdict", d["prediction"]], ["Risk score", f"{d['risk_score']:.0f} / 100 ({d['risk_category']})"],
+            ["Recommended action", d["recommended_action"]],
+            ["Model score", "-" if d["model_score"] is None else f"{d['model_score']:.3f} (threshold {d['threshold']})"],
+            ["Checked at", d["timestamp"]], ["Listing / submission", f"{result.get('listing_id', '-')} / "
+                                                                    f"{result.get('submission_id', '-')}"]]
+    table = Table([[p(a), p(b)] for a, b in rows], colWidths=[45 * mm, 125 * mm])
+    table.setStyle(TableStyle([("GRID", (0, 0), (-1, -1), 0.4, colors.grey),
+                               ("BACKGROUND", (0, 0), (0, -1), colors.whitesmoke)]))
+    story += [table, Spacer(1, 5 * mm), Paragraph("Warning signs and the exact words that triggered them",
+                                                  styles["Heading2"])]
+    for ind in d["indicators"]:
+        story.append(p(f"[{ind['severity'].upper()}{', weak' if ind['weak'] else ''}] {ind['description']}"))
+        for ev in ind["evidence"][:2]:
+            story.append(p(f"    \"{ev}\"", small))
+    if not d["indicators"]:
+        story.append(p("No rule-based warning signs matched."))
+    if result.get("domain"):
+        story.append(Paragraph("Website checks", styles["Heading2"]))
+        story += [p(f"- {f['finding']}") for f in result["domain"]["findings"]]
+    if result.get("submission_id"):
+        try:
+            text = case_report(result["submission_id"])["submission"]["text_masked"]
+            story += [Paragraph("Content checked (identifiers masked)", styles["Heading2"]), p(text[:3000], small)]
+        except KeyError:
+            pass
+    story += [Paragraph("Where to report", styles["Heading2"]), p(REPORT_HELP),
+              p("Phone numbers, e-mails and payment IDs are masked in this report; add them from your own screenshots "
+                "when you file the complaint.", small),
+              Spacer(1, 4 * mm), p(d["disclaimer"], small)]
+    buf = io.BytesIO()
+    SimpleDocTemplate(buf, pagesize=A4, leftMargin=18 * mm, rightMargin=18 * mm, topMargin=16 * mm,
+                      bottomMargin=16 * mm, title="Recruitment fraud check").build(story)
+    return buf.getvalue()
+
+
 def model_comparison() -> dict:
     reports = sorted(config.EVALUATION_REPORTS_DIR.glob("ml_comparison_*.json"))
     ml = read_json(reports[-1]) if reports else None

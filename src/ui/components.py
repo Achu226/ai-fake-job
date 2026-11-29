@@ -20,7 +20,7 @@ PAGE_SECTIONS = {
     "Model Training": "Models", "Model Evaluation": "Models", "Research Lab": "Models",
     "Review Center": "Investigate", "Scam Evidence Timeline": "Investigate",
     "Privacy-Safe Case Matching": "Investigate", "Reports & Exports": "Admin",
-    "Settings & System Information": "Admin",
+    "Settings & System Information": "Admin", "Drift Monitor": "Models",
 }
 PREDICTION_STYLE = {"Fake": ("v-fake", "pill-bad"), "Genuine": ("v-ok", "pill-ok"),
                     "Needs Review": ("v-warn", "pill-warn")}
@@ -114,6 +114,8 @@ def _init_db():
 @st.cache_resource(show_spinner="Loading trained models…")
 def get_manager():
     import threading
+
+    import torch  # noqa: F401  import once here: two threads importing torch at once fails half-initialised
 
     from src.models.predict import ModelManager
 
@@ -283,9 +285,22 @@ def render_result(result: dict, text: str | None = None, kind: str = "job advert
             st.caption("A match means 'possibly related', not that the companies are identical or fraudulent.")
     if result.get("listing_id"):
         st.caption(f"Saved as listing `{result['listing_id']}` · submission `{result['submission_id']}`")
+    complaint_tools(result)
     if text:
         llm_panel(text, key=f"llm_{result.get('submission_id') or id(result)}", kind=kind)
     st.markdown(f"<div class='disclaimer'><span>{escape(d['disclaimer'])}</span></div>", unsafe_allow_html=True)
+
+
+def complaint_tools(result: dict) -> None:
+    from src.services.report_service import complaint_pdf, complaint_summary
+
+    key = result.get("submission_id") or str(id(result))
+    c1, c2 = st.columns([1, 2], vertical_alignment="top")
+    c1.download_button("Download complaint report (PDF)", complaint_pdf(result), mime="application/pdf",
+                       file_name=f"fraud-check-{result.get('listing_id') or 'report'}.pdf", key=f"pdf_{key}",
+                       icon=":material/picture_as_pdf:")
+    with c2.expander("Text to paste into a complaint form (cybercrime.gov.in / 1930)"):
+        st.code(complaint_summary(result), language=None, wrap_lines=True)
 
 
 def llm_panel(text: str, key: str, kind: str = "job advertisement") -> None:

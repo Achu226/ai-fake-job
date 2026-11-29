@@ -188,6 +188,7 @@ def load_bundle() -> dict | None:
         return None
     mtime = BUNDLE_PATH.stat().st_mtime
     if _bundle_cache.get("mtime") != mtime:  # joblib is safe here: only our own train() writes this file
+        import torch  # noqa: F401  the bundle holds a torch model; import before unpickling, not during
         _bundle_cache.update(mtime=mtime, bundle=joblib.load(BUNDLE_PATH))
     return _bundle_cache["bundle"]
 

@@ -17,6 +17,7 @@ _TMP = Path(tempfile.mkdtemp(prefix="fraudtest_"))
 os.environ["DATABASE_URL"] = f"sqlite:///{(_TMP / 'test.db').as_posix()}"
 os.environ["PRIVACY_HASH_KEY"] = "unit-test-key"
 os.environ.pop("ADMIN_ACCESS_CODE", None)
+os.environ["FRAUDAPP_OFFLINE"] = "1"  # no RDAP/network lookups from tests
 
 import config  # noqa: E402
 

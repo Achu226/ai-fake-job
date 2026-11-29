@@ -8,6 +8,7 @@ from src.data.store import list_prepared
 from src.database import repository as repo
 from src.models import registry
 from src.models.hybrid_model import load_profiles
+from src.models.train_cnn import load_cnn_meta
 from src.services.detection_service import analyze
 from src.social.profile import load_metrics
 from src.ui.components import actor, card, empty_state, footer, get_manager, render_result, setup_page
@@ -84,6 +85,11 @@ with left:
         best = social["models"][social["best"]]
         rows.append({"Model": f"Profiles · {social['best']}", "Status": "Ready",
                      "Test AP": best["test"]["average_precision"], "Test recall": best["test"]["recall"]})
+    cnn_meta = load_cnn_meta()
+    if cnn_meta:
+        rows.append({"Model": "Posters · CNN (synthetic, experimental)", "Status": "Ready",
+                     "Test AP": cnn_meta["test_metrics"]["average_precision"],
+                     "Test recall": cnn_meta["test_metrics"]["recall"]})
     st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch",
                  column_config={"Test AP": st.column_config.NumberColumn(format="%.3f"),
                                 "Test recall": st.column_config.NumberColumn(format="%.3f")})

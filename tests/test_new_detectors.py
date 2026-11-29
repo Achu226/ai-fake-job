@@ -62,3 +62,44 @@ def test_payment_request_keeps_avoid_payment_advice_during_review():
     d = decide(0.54, 0.539, True, {}, [fee], n_words=60)  # score on the threshold -> Needs Review
     assert d.prediction == "Needs Review" and d.recommended_action == "Avoid Payment and Verify"
     assert decide(0.54, 0.539, True, {}, [], n_words=60).recommended_action == "Submit for Review"
+
+
+def test_cnn_uses_split_from_file_names(tmp_path):
+    from PIL import Image
+
+    from src.models.train_cnn import train_cnn
+
+    rng = np.random.default_rng(0)
+    for cls, value in (("genuine", 40), ("fraudulent", 200)):
+        (tmp_path / cls).mkdir()
+        for split, n in (("train", 8), ("val", 3), ("test", 3)):
+            for i in range(n):
+                arr = np.clip(rng.normal(value, 20, (32, 32)), 0, 255).astype("uint8")
+                Image.fromarray(arr).save(tmp_path / cls / f"{split}_{i}.png")
+    meta = train_cnn(tmp_path, epochs=2, size=32, min_per_class=8, output_dir=tmp_path / "out")
+    assert meta["split_source"].startswith("file names")
+    assert meta["split_sizes"] == {"train": 16, "val": 6, "test": 6}
+    assert (tmp_path / "out" / "cnn_state.pt").exists()
+
+
+def test_psi_detects_shift_but_not_noise():
+    from src.evaluation.drift import band, psi
+
+    rng = np.random.default_rng(1)
+    ref = rng.normal(0, 1, 5000)
+    assert band(psi(ref, rng.normal(0, 1, 500))) == "Stable"
+    assert band(psi(ref, rng.normal(1.5, 1, 500))) == "Significant shift"
+
+
+def test_complaint_pdf_and_summary_mask_identifiers():
+    from src.services.report_service import complaint_pdf, complaint_summary
+
+    result = {"decision": {"prediction": "Fake", "risk_score": 91.0, "risk_category": "Critical",
+                           "recommended_action": "Avoid Payment and Verify", "model_score": 0.97, "threshold": 0.54,
+                           "timestamp": "2026-11-29T10:00:00Z", "disclaimer": "Not proof.",
+                           "indicators": [{"severity": "high", "weak": False, "description": "Asks for a fee",
+                                           "evidence": ["pay Rs 499 to [phone]"]}]},
+              "source_type": "message", "listing_id": "LST-1", "submission_id": None}
+    assert complaint_pdf(result).startswith(b"%PDF")
+    text = complaint_summary(result)
+    assert "Fake" in text and "Asks for a fee" in text and "screenshots" in text

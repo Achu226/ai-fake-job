@@ -89,6 +89,8 @@ DEFAULT_SETTINGS: dict[str, Any] = {
                     "warmup_ratio": 0.06, "grad_accum_steps": 1, "patience": 2},
     # Optional local LLM (Ollama). Gives a second opinion and reads posters; never decides on its own.
     "llm": {"enabled": True, "model": "qwen3.5:4b", "timeout_seconds": 180},
+    # Online lookup of the company website's registration date (RDAP/WHOIS). Sends only the domain name.
+    "domain": {"rdap_lookup": True},
 }
 
 OLLAMA_URL = os.getenv("OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/")

@@ -92,7 +92,8 @@ def analyze(fields: dict, source_type: str = "job_form", mode: str | None = None
     indicators = match_rules(full_text) + structured_indicators(record)
     domain_report = None
     if record.get("company_website"):
-        domain_report = analyze_domain(record["company_website"], record.get("company_name"))
+        domain_report = analyze_domain(record["company_website"], record.get("company_name"),
+                                       lookup=settings.get("domain", {}).get("rdap_lookup", False))
         indicators += _domain_indicators(domain_report)
     url_reports = [analyze_domain(u).to_dict() for u in extract_urls(full_text)[:5]]
     language = analyze_language(full_text)

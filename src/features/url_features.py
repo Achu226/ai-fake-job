@@ -1,14 +1,21 @@
-"""Local, offline checks of company website URLs and domains.
+"""Checks of company website URLs and domains.
 
-Only facts derivable from the URL string are reported. Domain age, WHOIS, DNS and
-reputation are NOT queried: no authorized data source is configured, and the module
-says so explicitly instead of inventing results.
+Structural checks use the URL string only (offline). Domain age comes from RDAP, the
+public successor of WHOIS (rdap.org forwards to the registry), and only when the caller
+asks for it (``lookup=True``, switchable in Settings). Reputation/blocklists and DNS/TLS are
+not queried, and the report says so instead of inventing results.
 """
 from __future__ import annotations
 
+import functools
 import ipaddress
+import json
+import os
 import re
+import urllib.error
+import urllib.request
 from dataclasses import asdict, dataclass, field
+from datetime import datetime, timezone
 from urllib.parse import urlsplit
 
 URL_SHORTENERS = {"bit.ly", "tinyurl.com", "goo.gl", "t.co", "ow.ly", "is.gd", "cutt.ly", "rb.gy",
@@ -49,7 +56,54 @@ def registered_domain(hostname: str) -> str:
     return ".".join(labels[-2:]) if len(labels) >= 2 else hostname
 
 
-def analyze_domain(value: str, claimed_company: str | None = None) -> DomainReport:
+RDAP_URL = "https://rdap.org/domain/"
+
+
+@functools.lru_cache(maxsize=512)
+def rdap_lookup(domain: str, timeout: float = 5.0) -> dict:
+    """Registration date and registrar of a registered domain, from public RDAP. Never raises."""
+    if os.getenv("FRAUDAPP_OFFLINE") or not all(_LABEL.match(lbl) for lbl in domain.split(".")):
+        return {"ok": False, "error": "lookup disabled"}
+    req = urllib.request.Request(RDAP_URL + domain, headers={"Accept": "application/rdap+json"})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310 - fixed https host
+            data = json.loads(resp.read(200_000).decode("utf-8", "replace"))
+    except urllib.error.HTTPError as exc:
+        if exc.code == 404:
+            return {"ok": False, "error": "no registration record - the domain may not exist, or its registry "
+                                          "has no RDAP service"}
+        return {"ok": False, "error": f"HTTP {exc.code}"}
+    except Exception as exc:  # offline, timeouts, rate limits
+        return {"ok": False, "error": exc.__class__.__name__}
+    try:  # registry replies vary; any surprise in the shape is "unavailable", not a crash
+        created = next((e.get("eventDate") for e in data.get("events", [])
+                        if e.get("eventAction") == "registration"), None)
+        registrar = ""
+        for ent in data.get("entities", []):
+            if "registrar" in ent.get("roles", []):
+                registrar = next((str(v[3]) for v in (ent.get("vcardArray") or [None, []])[1]
+                                  if len(v) > 3 and v[0] == "fn"), "")
+        if not created:
+            return {"ok": False, "error": "no registration date published"}
+        when = datetime.fromisoformat(created.replace("Z", "+00:00"))
+        if when.tzinfo is None:
+            when = when.replace(tzinfo=timezone.utc)
+    except (AttributeError, TypeError, ValueError, IndexError) as exc:
+        return {"ok": False, "error": exc.__class__.__name__}
+    return {"ok": True, "created": when.date().isoformat(), "registrar": registrar,
+            "age_days": (datetime.now(timezone.utc) - when).days}
+
+
+def _age_finding(age: dict) -> dict:
+    days, by = age["age_days"], f" via {age['registrar']}" if age.get("registrar") else ""
+    if days < 180:
+        return {"severity": "medium", "finding": f"Domain registered only {days} days ago ({age['created']}{by}). "
+                                                 "Scam sites are usually days or weeks old."}
+    years = days / 365.25
+    return {"severity": "info", "finding": f"Domain registered {age['created']} ({years:.1f} years ago{by})."}
+
+
+def analyze_domain(value: str, claimed_company: str | None = None, lookup: bool = False) -> DomainReport:
     raw = (value or "").strip()
     report = DomainReport(input_value=raw, valid=False)
     if not raw:
@@ -113,6 +167,13 @@ def analyze_domain(value: str, claimed_company: str | None = None) -> DomainRepo
             report.findings.append({"severity": "info",
                                     "finding": "Domain name does not obviously contain the company name "
                                                "(common for legitimate firms too; verify independently)."})
+    if lookup and report.registered_domain not in URL_SHORTENERS:
+        age = rdap_lookup(report.registered_domain)
+        if age["ok"]:
+            report.findings.append(_age_finding(age))
+            report.unavailable_checks = [c for c in report.unavailable_checks if not c.startswith("Domain age")]
+        else:
+            report.unavailable_checks[0] = f"Domain age / WHOIS: lookup failed ({age['error']})"
     if not report.findings:
         report.findings.append({"severity": "info", "finding": "No structural URL issues detected."})
     return report

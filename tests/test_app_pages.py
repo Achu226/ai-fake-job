@@ -10,9 +10,10 @@ PAGES = sorted((ROOT / "pages").glob("*.py"), key=lambda p: int(p.name.split("_"
 
 @pytest.mark.parametrize("page", PAGES, ids=[p.stem for p in PAGES])
 def test_page_runs_without_exception(page, trained):
-    # Home links to other pages, which only resolves inside the router, so run it through app.py (default page).
-    entry = ROOT / "app.py" if page.name == "0_Home.py" else page
-    at = AppTest.from_file(str(entry), default_timeout=120).run()
+    # Run every page through the app.py router, as in the real app (st.page_link only resolves there).
+    at = AppTest.from_file(str(ROOT / "app.py"), default_timeout=120).run()
+    if page.name != "0_Home.py":
+        at.switch_page(f"pages/{page.name}").run()
     assert not at.exception, [e.value for e in at.exception]
 
 

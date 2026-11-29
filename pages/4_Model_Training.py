@@ -8,7 +8,7 @@ from src.data.store import list_prepared, prepare_dataset_store
 from src.data.validation import validate_dataset
 from src.models import registry
 from src.models.hybrid_model import build_profiles
-from src.models.train_cnn import dataset_status
+from src.models.train_cnn import dataset_status, load_cnn_meta
 from src.models.train_ml import available_models, train_ml_models
 from src.models.train_transformer import device_info
 from src.services.training_service import launch_background_job, list_jobs, record_training_summary, tail
@@ -152,9 +152,18 @@ with tab_dl:
     if c2.button("Reload models into the app"):
         reload_models()
         st.success("Models reloaded.")
-    cnn = dataset_status()
-    st.info(f"CNN screenshot classifier: **not operational** — needs ≥{cnn['min_per_class']} labeled images per class in "
-            f"`data/images/{{genuine,fraudulent}}` (found {cnn['counts']}). Screenshots are analysed with OCR + text models.")
+    cnn, cnn_meta = dataset_status(), load_cnn_meta()
+    if cnn_meta:
+        t = cnn_meta["test_metrics"]
+        st.markdown(f"**Poster CNN (experimental):** trained {cnn_meta['trained_at'][:10]} on {cnn_meta['device']} · "
+                    f"images {cnn['counts']} · test AP {t['average_precision']:.3f}, recall {t['recall']:.2f}, "
+                    f"precision {t['precision']:.2f}. Not used for verdicts: on the synthetic posters (same designs "
+                    "for both classes) pixels alone do not separate fake from real, so posters are judged by "
+                    "OCR + text models. See reports/evaluations/poster_comparison.json.")
+    else:
+        st.markdown(f"**Poster CNN:** not trained. Needs ≥{cnn['min_per_class']} images per class in "
+                    f"`data/images/{{genuine,fraudulent}}` (found {cnn['counts']}). Run "
+                    "`scripts\\make_poster_dataset.py` then `scripts\\train_poster_cnn.py`.")
 
 with tab_ckpt:
     reg = registry.load_registry()
