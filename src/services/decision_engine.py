@@ -150,9 +150,12 @@ def decide(model_score: float | None, threshold: float | None, calibrated: bool,
         prediction = "Genuine"
 
     rule_ids = {i.rule_id for i in indicators}
-    if prediction == "Needs Review":
+    # A request for money or ID documents always gets "don't pay" advice, even while a reviewer decides.
+    if rule_ids & (PAYMENT_RULES | SENSITIVE_RULES):
+        action = "Avoid Payment and Verify"
+    elif prediction == "Needs Review":
         action = "Submit for Review"
-    elif category in ("High", "Critical") or rule_ids & (PAYMENT_RULES | SENSITIVE_RULES):
+    elif category in ("High", "Critical"):
         action = "Avoid Payment and Verify"
     elif category == "Medium" or prediction == "Fake":
         action = "Verify Independently"

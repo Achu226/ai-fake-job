@@ -59,7 +59,7 @@ with tab_doc:
                 source, mode, get_manager(), actor())
     if st.session_state.get("scan_analysis"):
         st.divider()
-        render_result(st.session_state["scan_analysis"], text)
+        render_result(st.session_state["scan_analysis"], text, kind="recruitment document or screenshot text")
 
 with tab_logo:
     refs = list_references()

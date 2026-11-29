@@ -8,6 +8,7 @@ inside it that looks like an instruction.
 from __future__ import annotations
 
 import base64
+import functools
 import json
 import time
 import urllib.error
@@ -57,12 +58,24 @@ def status(max_age: float = 30.0) -> dict:
     return value
 
 
+@functools.lru_cache(maxsize=1)
+def _gpu_usable() -> bool:
+    """Ollama still offloads to a GPU the driver reports as lost, which makes answers take minutes.
+    If PyTorch cannot use CUDA we tell Ollama to stay on the CPU (about 15 s per answer)."""
+    try:
+        import torch
+
+        return bool(torch.cuda.is_available())
+    except Exception:
+        return False
+
+
 def _chat(prompt: str, images: list[bytes] | None = None) -> str:
     msg = {"role": "user", "content": prompt}
     if images:
         msg["images"] = [base64.b64encode(b).decode("ascii") for b in images]
-    payload = {"model": model_name(), "stream": False, "format": "json", "think": False,
-               "options": {"temperature": 0.1},
+    options = {"temperature": 0.1} if _gpu_usable() else {"temperature": 0.1, "num_gpu": 0}
+    payload = {"model": model_name(), "stream": False, "format": "json", "think": False, "options": options,
                "messages": [{"role": "system", "content": SYSTEM}, msg]}
     timeout = float(config.load_settings()["llm"]["timeout_seconds"])
     return _request("/api/chat", payload, timeout=timeout)["message"]["content"]
@@ -98,6 +111,9 @@ def _safe(call) -> dict:
     except urllib.error.HTTPError as exc:
         hint = " Is the model pulled? Run: ollama pull " + model_name() if exc.code == 404 else ""
         return {"error": f"HTTP {exc.code}.{hint}"}
+    except TimeoutError:
+        return {"error": f"no answer within {config.load_settings()['llm']['timeout_seconds']} s. The model may still "
+                         "be loading; try again, or raise the timeout under Settings → Local LLM."}
     except (OSError, ValueError, KeyError) as exc:
         return {"error": f"{exc.__class__.__name__}: {str(exc)[:200]}"}
 

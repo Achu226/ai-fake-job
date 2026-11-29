@@ -190,8 +190,8 @@ def plot_robustness(report: dict):
     df = pd.DataFrame(report["results"])
     fig, ax = _fig((6.4, 3.8))
     x = np.arange(len(df))
-    ax.bar(x - 0.2, df["original_fraud_recall"], 0.4, label="original recall", color="#94A3B8")
-    ax.bar(x + 0.2, df["modified_fraud_recall"], 0.4, label="perturbed recall", color="#4338CA")
+    ax.bar(x - 0.2, df["original_fraud_recall"], 0.4, label="original recall", color="#8A8F94")
+    ax.bar(x + 0.2, df["modified_fraud_recall"], 0.4, label="perturbed recall", color="#3E8A80")
     for i, ev in enumerate(df["evasion_rate"]):
         ax.text(i + 0.2, df["modified_fraud_recall"].iloc[i] + 0.02, f"evade {ev:.0%}", ha="center", fontsize=7)
     ax.set_xticks(x, [f"{p}\n({t})" for p, t in zip(df["perturbation"], df["type"])], fontsize=7)

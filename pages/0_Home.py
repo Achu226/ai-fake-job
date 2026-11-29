@@ -35,7 +35,7 @@ if go:
                                                       "message", None, get_manager(), actor())
             st.session_state["home_text"] = text
 if st.session_state.get("home_result"):
-    render_result(st.session_state["home_result"], st.session_state.get("home_text"))
+    render_result(st.session_state["home_result"], st.session_state.get("home_text"), kind="job advert or recruiter message")
     st.divider()
 
 st.markdown("#### Or check something specific")

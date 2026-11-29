@@ -25,13 +25,13 @@ PAGE_SECTIONS = {
 PREDICTION_STYLE = {"Fake": ("v-fake", "pill-bad"), "Genuine": ("v-ok", "pill-ok"),
                     "Needs Review": ("v-warn", "pill-warn")}
 CATEGORY_PILL = {"Low": "pill-ok", "Medium": "pill-warn", "High": "pill-bad", "Critical": "pill-bad"}
-CATEGORY_COLOR = {"Low": "#059669", "Medium": "#D97706", "High": "#EA580C", "Critical": "#E11D48"}
+CATEGORY_COLOR = {"Low": "#4C8A5C", "Medium": "#B9A23A", "High": "#C27A2C", "Critical": "#C2493E"}
 SEVERITY_PILL = {"high": "pill-bad", "medium": "pill-warn", "low": "pill-grey"}
 SEVERITY_CLASS = {"high": "sev-high", "medium": "sev-medium", "low": "sev-low"}
 ACTION_ICON = {"Proceed Carefully": "→", "Verify Independently": "→", "Avoid Payment and Verify": "✕",
                "Submit for Review": "→"}
-EVIDENCE_DOT = {"automated_finding": "#4F46E5", "user_allegation": "#D97706", "verified_evidence": "#059669",
-                "human_review": "#0EA5E9", "system": "#94A3B8"}
+EVIDENCE_DOT = {"automated_finding": "#3E8A80", "user_allegation": "#C27A2C", "verified_evidence": "#4C8A5C",
+                "human_review": "#5B6B8C", "system": "#8A8F94"}
 
 
 # ------------------------------------------------------------------ page scaffolding
@@ -172,7 +172,7 @@ def empty_state(message: str, icon: str = "") -> None:
 def show_fig(fig) -> None:
     import matplotlib.pyplot as plt
 
-    st.pyplot(fig, width="stretch")
+    st.pyplot(fig, width=int(fig.get_figwidth() * 110))  # natural size; st.pyplot renders at high dpi
     plt.close(fig)
 
 
@@ -211,7 +211,7 @@ def _verdict_html(d: dict) -> str:
     return f"<div class='verdict-grid'>{main}{risk}{conf}</div>"
 
 
-def render_result(result: dict, text: str | None = None) -> None:
+def render_result(result: dict, text: str | None = None, kind: str = "job advertisement") -> None:
     d = result["decision"]
     st.markdown(_verdict_html(d), unsafe_allow_html=True)
 
@@ -284,7 +284,7 @@ def render_result(result: dict, text: str | None = None) -> None:
     if result.get("listing_id"):
         st.caption(f"Saved as listing `{result['listing_id']}` · submission `{result['submission_id']}`")
     if text:
-        llm_panel(text, key=f"llm_{result.get('submission_id') or id(result)}")
+        llm_panel(text, key=f"llm_{result.get('submission_id') or id(result)}", kind=kind)
     st.markdown(f"<div class='disclaimer'><span>{escape(d['disclaimer'])}</span></div>", unsafe_allow_html=True)
 
 

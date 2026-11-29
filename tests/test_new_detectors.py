@@ -52,3 +52,13 @@ def test_llm_output_is_validated(raw, verdict, risk):
 def test_llm_garbage_raises():
     with pytest.raises(ValueError):
         parse_opinion("I cannot answer that")
+
+
+def test_payment_request_keeps_avoid_payment_advice_during_review():
+    from src.features.risk_indicators import Indicator
+    from src.services.decision_engine import decide
+
+    fee = Indicator("upfront_payment", "Payment request", "high", "Asks for a fee", ["pay a deposit"])
+    d = decide(0.54, 0.539, True, {}, [fee], n_words=60)  # score on the threshold -> Needs Review
+    assert d.prediction == "Needs Review" and d.recommended_action == "Avoid Payment and Verify"
+    assert decide(0.54, 0.539, True, {}, [], n_words=60).recommended_action == "Submit for Review"

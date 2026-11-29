@@ -32,4 +32,4 @@ if st.button("Analyze message", type="primary", disabled=not text.strip()):
             "message", mode, get_manager(), actor())
 if st.session_state.get("msg_result"):
     st.divider()
-    render_result(st.session_state["msg_result"], text)
+    render_result(st.session_state["msg_result"], text, kind=f"{channel} recruitment message")

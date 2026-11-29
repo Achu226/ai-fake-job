@@ -136,7 +136,7 @@ def plot_limited_data(report: dict):
                     label=proto.replace("_", " "), color=_COLORS[i], lw=2)
     full = agg[agg["protocol"] == "full"]
     if not full.empty:
-        ax.axhline(full["ap_mean"].iloc[0], ls="--", color="#64748B",
+        ax.axhline(full["ap_mean"].iloc[0], ls="--", color="#8A8F94",
                    label=f"full supervised ({int(full['labeled'].iloc[0]):,})")
     ax.set_xscale("log")
     ax.set_xlabel("Labeled training examples (log scale)")

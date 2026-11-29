@@ -89,13 +89,15 @@ def best_f1_threshold(y_true, scores) -> float:
 
 
 # ---------------------------------------------------------------- plotting (matplotlib)
-_COLORS = ["#4F46E5", "#06B6D4", "#F59E0B", "#10B981", "#E11D48", "#8B5CF6", "#64748B"]
+# Transparent background and mid-grey ink: the same PNG reads on the light and the dark theme.
+_COLORS = ["#3E8A80", "#C27A2C", "#5B6B8C", "#B8433A", "#8A7F2E", "#7F6A9E", "#8A8F94"]
+_INK = "#8A8F94"
 _STYLE = {
     "font.family": ["Segoe UI", "DejaVu Sans"], "font.size": 9, "axes.titlesize": 11,
-    "axes.titleweight": "bold", "axes.titlecolor": "#0F172A", "axes.labelcolor": "#475569",
-    "axes.edgecolor": "#CBD5E1", "xtick.color": "#64748B", "ytick.color": "#64748B",
-    "grid.color": "#E2E8F0", "grid.linestyle": "-", "axes.facecolor": "#FFFFFF", "figure.facecolor": "#FFFFFF",
-    "legend.frameon": False, "axes.prop_cycle": None,
+    "axes.titleweight": "bold", "axes.titlecolor": _INK, "axes.labelcolor": _INK, "text.color": _INK,
+    "axes.edgecolor": "#8A8F9466", "xtick.color": _INK, "ytick.color": _INK,
+    "grid.color": "#8A8F9433", "grid.linestyle": "-", "axes.facecolor": "none", "figure.facecolor": "none",
+    "savefig.facecolor": "none", "savefig.transparent": True, "legend.frameon": False, "axes.prop_cycle": None,
 }
 
 
@@ -120,7 +122,7 @@ def plot_confusion(cm, title: str = "Confusion matrix"):
     cm = np.asarray(cm)
     from matplotlib.colors import LinearSegmentedColormap
 
-    cmap = LinearSegmentedColormap.from_list("brand", ["#EEF2FF", "#818CF8", "#312E81"])
+    cmap = LinearSegmentedColormap.from_list("brand", ["#D9E8E5", "#6FA79E", "#1F5A53"])
     ax.imshow(cm, cmap=cmap)
     for (i, j), v in np.ndenumerate(cm):
         ax.text(j, i, f"{v:,}", ha="center", va="center",
@@ -149,10 +151,10 @@ def plot_curves(curves: dict[str, dict], kind: str = "pr", title: str | None = N
     if kind == "pr":
         ax.set_xlabel("Recall (fraud)"), ax.set_ylabel("Precision (fraud)")
     elif kind == "roc":
-        ax.plot([0, 1], [0, 1], ls="--", color="#94A3B8", lw=1)
+        ax.plot([0, 1], [0, 1], ls="--", color=_INK, lw=1)
         ax.set_xlabel("False positive rate"), ax.set_ylabel("True positive rate")
     else:
-        ax.plot([0, 1], [0, 1], ls="--", color="#94A3B8", lw=1, label="Perfect calibration")
+        ax.plot([0, 1], [0, 1], ls="--", color=_INK, lw=1, label="Perfect calibration")
         ax.set_xlabel("Mean predicted score"), ax.set_ylabel("Observed fraud rate")
     ax.set_xlim(0, 1), ax.set_ylim(0, 1.02)
     ax.set_title(title or {"pr": "Precision-recall", "roc": "ROC", "rel": "Reliability"}.get(kind, kind),

@@ -1,3 +1,4 @@
+import re
 from html import escape
 
 import streamlit as st
@@ -29,7 +30,8 @@ if not check.ok:
 key = f"{upload.name}:{len(data)}"
 if st.session_state.get("poster_key") != key:  # new image: OCR + QR once, reset everything else
     ocr = run_ocr(data, "eng") if tesseract_status()["available"] else None
-    st.session_state.update(poster_key=key, poster_text=(ocr.text if ocr and ocr.success else ""),
+    text = re.sub(r"\n\s*\n+", "\n", ocr.text).strip() if ocr and ocr.success else ""  # OCR spaces lines out
+    st.session_state.update(poster_key=key, poster_text=text,
                             poster_ocr=ocr, poster_qr=find_qr_codes(data), poster_llm=None, poster_result=None)
 
 left, right = st.columns([1, 1.25], gap="large")
@@ -75,6 +77,7 @@ with right:
         with st.spinner("Scoring with the ML and DL models..."):
             st.session_state["poster_result"] = analyze({"description": body, "display_title": "Job poster"},
                                                         "screenshot", mode, get_manager(), actor())
+            st.session_state["poster_body"] = body
 
 if st.session_state.get("poster_llm"):
     st.markdown("#### What the local vision model saw")
@@ -83,7 +86,7 @@ if st.session_state.get("poster_llm"):
 result = st.session_state.get("poster_result")
 if result:
     st.divider()
-    extra = poster_flags(st.session_state["poster_text"])
+    extra = poster_flags(st.session_state.get("poster_body", st.session_state["poster_text"]))  # includes QR links
     if extra:
         st.markdown("#### Poster-specific warning signs")
         for f in extra:
@@ -91,4 +94,4 @@ if result:
             st.markdown(f"<div class='ind sev-{f['severity']}'><div class='head'>{escape(f['text'])}{ev}</div></div>",
                         unsafe_allow_html=True)
         st.write("")
-    render_result(result)
+    render_result(result, st.session_state.get("poster_body"), kind="job poster (text read from the image)")
