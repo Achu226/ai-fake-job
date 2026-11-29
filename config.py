@@ -87,7 +87,13 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "transformer": {"model_name": "distilbert-base-uncased", "max_length": 256, "batch_size": 16,
                     "eval_batch_size": 64, "epochs": 3, "learning_rate": 2e-5, "weight_decay": 0.01,
                     "warmup_ratio": 0.06, "grad_accum_steps": 1, "patience": 2},
+    # Optional local LLM (Ollama). Gives a second opinion and reads posters; never decides on its own.
+    "llm": {"enabled": True, "model": "qwen3.5:4b", "timeout_seconds": 180},
 }
+
+OLLAMA_URL = os.getenv("OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/")
+SOCIAL_ARTIFACTS_DIR = ARTIFACTS_DIR / "social"
+SOCIAL_DATASET_PATH = RAW_DIR / "social" / "instagram_fake_profiles.csv"
 
 
 def _deep_update(base: dict, override: dict, defaults: dict | None = None) -> dict:

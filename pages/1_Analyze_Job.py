@@ -3,11 +3,11 @@ import streamlit as st
 from src.services.detection_service import analyze
 from src.ui.components import actor, get_manager, mode_selector, render_result, setup_page
 
-setup_page("Analyze Job", "🔎", "Paste a job advertisement and optional structured details. All content is treated as "
-           "untrusted data — it is analysed, never executed.")
+setup_page("Job Advert Check", subtitle="Paste the advert as you found it. The more fields you fill in (company, "
+           "website, contact), the more there is to check.")
 
 EXAMPLES = {
-    "— none —": {},
+    "None": {},
     "Suspicious example": {
         "title": "Online Data Entry Executive - Work From Home",
         "company_name": "Global Hiring Solutions",
@@ -31,7 +31,7 @@ EXAMPLES = {
     },
 }
 
-ex = st.selectbox("Load an example (optional)", list(EXAMPLES))
+ex = st.selectbox("Start from an example", list(EXAMPLES))
 data = EXAMPLES[ex]
 
 with st.form("job_form"):
@@ -78,10 +78,12 @@ if submitted:
     with st.spinner("Scoring with the selected models…"):
         try:
             st.session_state["last_job_result"] = analyze(fields, "job_form", mode, get_manager(), actor())
+            st.session_state["last_job_text"] = "\n".join(f"{k}: {v}" for k, v in fields.items()
+                                                          if isinstance(v, str) and v.strip())
         except Exception as exc:  # show a safe message without internals
             st.error(f"Analysis failed ({exc.__class__.__name__}). Check that models are trained on the Model Training page.")
             st.stop()
 
 if st.session_state.get("last_job_result"):
     st.divider()
-    render_result(st.session_state["last_job_result"])
+    render_result(st.session_state["last_job_result"], st.session_state.get("last_job_text"))

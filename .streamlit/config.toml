@@ -1,10 +1,45 @@
+# Two palettes: the app follows the viewer's light/dark preference and every custom
+# style in src/ui/styles.css is written to work on both.
 [theme]
-base = "light"
-primaryColor = "#4338CA"
-backgroundColor = "#F6F7FB"
-secondaryBackgroundColor = "#FFFFFF"
-textColor = "#1E293B"
-font = "sans serif"
+font = "'Segoe UI', system-ui, -apple-system, Roboto, sans-serif"
+headingFont = "Georgia, 'Iowan Old Style', 'Palatino Linotype', serif"
+headingFontWeights = [700, 700, 600, 600, 600, 600]
+codeFont = "Consolas, 'Cascadia Mono', ui-monospace, monospace"
+baseRadius = "6px"
+showWidgetBorder = true
+chartCategoricalColors = ["#2F6F6A", "#C0612B", "#8A7F2E", "#B8433A", "#5B6B8C"]
+
+[theme.light]
+primaryColor = "#2F6F6A"
+backgroundColor = "#F7F4EE"
+secondaryBackgroundColor = "#EFEAE0"
+textColor = "#24211C"
+borderColor = "#DDD5C7"
+linkColor = "#2F6F6A"
+redColor = "#B8433A"
+greenColor = "#3F7D4E"
+orangeColor = "#C0612B"
+dataframeHeaderBackgroundColor = "#EFEAE0"
+
+[theme.light.sidebar]
+backgroundColor = "#EFEAE0"
+secondaryBackgroundColor = "#E6DFD2"
+
+[theme.dark]
+primaryColor = "#7DBFB5"
+backgroundColor = "#17191C"
+secondaryBackgroundColor = "#202328"
+textColor = "#E7E2D8"
+borderColor = "#33373D"
+linkColor = "#7DBFB5"
+redColor = "#E07A6E"
+greenColor = "#7FB98C"
+orangeColor = "#E3995F"
+dataframeHeaderBackgroundColor = "#202328"
+
+[theme.dark.sidebar]
+backgroundColor = "#1C1F23"
+secondaryBackgroundColor = "#24282D"
 
 [server]
 maxUploadSize = 50

@@ -1,114 +1,128 @@
-"""Home dashboard (registered as the default page in app.py)."""
+"""Home: start with the job seeker's question ("is this real?"), then show the system's state."""
+from html import escape
+
 import pandas as pd
 import streamlit as st
 
-import config
 from src.data.store import list_prepared
 from src.database import repository as repo
 from src.models import registry
 from src.models.hybrid_model import load_profiles
-from src.ui.components import card, empty_state, footer, get_manager, pill, setup_page
+from src.services.detection_service import analyze
+from src.social.profile import load_metrics
+from src.ui.components import actor, card, empty_state, footer, get_manager, render_result, setup_page
 
+setup_page("Home", header=False)
+
+st.markdown("<div class='intro'><div class='kicker'>Recruitment fraud check</div>"
+            "<h1>Got a job offer that feels too good? Check it before you pay, share or reply.</h1>"
+            "<p>Paste the advert or the recruiter's message below. It is scored by classical ML and a fine-tuned "
+            "DistilBERT model, checked against known scam patterns, and every warning comes with the exact words "
+            "that triggered it.</p></div>", unsafe_allow_html=True)
+st.write("")
+
+with st.form("quick"):
+    text = st.text_area("Job advert or recruiter message", height=150, max_chars=30000, label_visibility="collapsed",
+                        placeholder="e.g. “Part-time online job, earn ₹3000 daily. Pay ₹499 registration fee. "
+                                    "Contact HR on WhatsApp...”")
+    go = st.form_submit_button("Check it", type="primary", icon=":material/search:")
+if go:
+    if len(text.split()) < 3:
+        st.warning("Paste a few sentences so there is something to check.")
+    else:
+        with st.spinner("Checking..."):
+            st.session_state["home_result"] = analyze({"description": text, "display_title": "Quick check"},
+                                                      "message", None, get_manager(), actor())
+            st.session_state["home_text"] = text
+if st.session_state.get("home_result"):
+    render_result(st.session_state["home_result"], st.session_state.get("home_text"))
+    st.divider()
+
+st.markdown("#### Or check something specific")
+a, b, c = st.columns(3)
+with a:
+    st.page_link("pages/12_Poster_Check.py", label="A job poster image", icon=":material/image:")
+    st.caption("Photo or screenshot of a poster. Reads the text and any QR code.")
+with b:
+    st.page_link("pages/13_Profile_Check.py", label="A recruiter's social profile", icon=":material/account_circle:")
+    st.caption("Instagram / Facebook / Telegram account that contacted you.")
+with c:
+    st.page_link("pages/1_Analyze_Job.py", label="A full job advert", icon=":material/work:")
+    st.caption("Title, company, website and details for the most complete check.")
+
+# ---------------------------------------------------------------- the system, in plain numbers
 stats = repo.prediction_stats()
 datasets = list_prepared()
 ds = datasets[0] if datasets else None
 profiles = load_profiles()
-chips = []
+social = load_metrics()
+facts = []
+if ds:
+    facts.append((f"{ds['rows_after_cleaning']:,}", "job postings learned from"))
 if profiles:
     best_id, best = max(profiles.items(), key=lambda kv: kv[1]["test_metrics"]["average_precision"] or 0)
-    chips.append((f" best test AP ({best_id})", f"{best['test_metrics']['average_precision']:.3f}"))
-    chips.append((" precision at its threshold", f"{best['test_metrics']['precision']:.2f}"))
-if ds:
-    chips.append((" labeled postings", f"{ds['rows_after_cleaning']:,}"))
-chips.append((" calibrated scoring profiles", str(len(profiles))))
+    facts.append((f"{best['test_metrics']['precision']:.0%}", f"precision on unseen test jobs ({best_id})"))
+    facts.append((f"{best['test_metrics']['recall']:.0%}", "of fake test jobs caught"))
+if social:
+    facts.append((f"{social['rows']:,}", "social profiles learned from"))
+st.markdown("<div class='facts'>" + "".join(f"<div><b>{escape(v)}</b><span>{escape(k)}</span></div>" for v, k in facts)
+            + "</div>", unsafe_allow_html=True)
 
-setup_page(config.APP_NAME, "🛡️", hero=True, hero_chips=chips,
-           subtitle="Analyse job advertisements, recruiter messages, screenshots and documents for recruitment-fraud "
-                    "risk using transparent indicators, classical ML and a fine-tuned transformer — with human "
-                    "review, evidence timelines and reproducible research experiments.")
-
-manager = get_manager()
-
-c1, c2, c3, c4 = st.columns(4)
-if ds:
-    val = ds["validation"]["class_distribution"]
-    total = sum(val.values())
-    c1.metric("Dataset rows", f"{ds['rows_after_cleaning'] / 1000:.1f}k",
-              help=f"{ds['rows_after_cleaning']:,} rows from {ds['source_file']}", border=True)
-    c2.metric("Fraud share", f"{val['fraudulent (1)'] / max(1, total):.1%}",
-              help="Class imbalance — use precision/recall, not accuracy", border=True)
-else:
-    c1.metric("Dataset rows", "—", border=True)
-    c2.metric("Fraud share", "—", border=True)
-c3.metric("Analyses", f"{stats['submissions']:,}", border=True)
-c4.metric("Pending reviews", f"{stats['pending_reviews']:,}", border=True)
-
-left, right = st.columns([1.35, 1])
+left, right = st.columns([1.35, 1], gap="large")
 with left:
-    st.subheader("Model status")
-    status = manager.status()
-    labels = {"ml_text": "ML (text-only)", "ml_full": "ML (text + structured)", "dl": "Transformer (DistilBERT)",
-              "lstm": "BiLSTM (experimental)", "cnn": "CNN screenshots"}
+    st.markdown("#### Models")
+    manager = get_manager()
+    labels = {"ml_text": "ML · TF-IDF, text only", "ml_full": "ML · text + structured fields",
+              "dl": "DL · DistilBERT", "lstm": "DL · BiLSTM (experimental)"}
     rows = []
     for role, label in labels.items():
         meta = registry.production_meta(role)
-        if role == "cnn":
-            rows.append({"Component": label, "Status": "Not operational (no labeled image dataset)", "Version": "—",
-                         "Test AP": None, "Test recall": None})
-            continue
-        rows.append({"Component": label, "Status": "Ready" if meta else "Not trained",
-                     "Version": meta["version"] if meta else "—",
+        rows.append({"Model": label, "Status": "Ready" if meta else "Not trained",
                      "Test AP": (meta or {}).get("test_metrics", {}).get("average_precision"),
                      "Test recall": (meta or {}).get("test_metrics", {}).get("recall")})
+    if social:
+        best = social["models"][social["best"]]
+        rows.append({"Model": f"Profiles · {social['best']}", "Status": "Ready",
+                     "Test AP": best["test"]["average_precision"], "Test recall": best["test"]["recall"]})
     st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch",
                  column_config={"Test AP": st.column_config.NumberColumn(format="%.3f"),
                                 "Test recall": st.column_config.NumberColumn(format="%.3f")})
-    if profiles:
-        st.caption("Validation-calibrated scoring profiles (metrics on the untouched test split):")
-        st.dataframe(pd.DataFrame([{"Profile": pid, "Weights": ", ".join(f"{k} {v:.2f}" for k, v in p["weights"].items()),
-                                    "Threshold": p["threshold"], "Test precision": p["test_metrics"]["precision"],
-                                    "Test recall": p["test_metrics"]["recall"],
-                                    "Test AP": p["test_metrics"]["average_precision"]} for pid, p in profiles.items()]),
-                     hide_index=True, width="stretch")
-    else:
-        empty_state("No trained models yet. Open **Model Training** to prepare the dataset and train the baseline.")
+    if not profiles:
+        empty_state("No job models trained yet. Open <b>Models → Training</b> to prepare the dataset and train.")
 
 with right:
-    st.subheader("Detection statistics")
+    st.markdown("#### What people checked")
     if stats["by_category"]:
         import altair as alt
 
         order = ["Low", "Medium", "High", "Critical"]
-        data = pd.DataFrame({"Category": order, "Analyses": [stats["by_category"].get(c, 0) for c in order]})
-        chart = alt.Chart(data).mark_bar(cornerRadiusTopLeft=6, cornerRadiusTopRight=6).encode(
-            x=alt.X("Category:N", sort=order, axis=alt.Axis(labelAngle=0, title=None)),
-            y=alt.Y("Analyses:Q", axis=alt.Axis(tickMinStep=1, title="Analyses")),
-            color=alt.Color("Category:N", sort=order, legend=None,
-                            scale=alt.Scale(domain=order, range=["#059669", "#D97706", "#EA580C", "#E11D48"])))
-        st.altair_chart(chart.properties(height=220), width="stretch")
-        st.markdown(" ".join(pill(f"{k}: {v}", {"Fake": "pill-bad", "Genuine": "pill-ok"}.get(k, "pill-warn"))
-                             for k, v in stats["by_prediction"].items()), unsafe_allow_html=True)
+        data = pd.DataFrame({"Risk": order, "Checks": [stats["by_category"].get(c, 0) for c in order]})
+        chart = alt.Chart(data).mark_bar(size=34).encode(
+            x=alt.X("Risk:N", sort=order, axis=alt.Axis(labelAngle=0, title=None)),
+            y=alt.Y("Checks:Q", axis=alt.Axis(tickMinStep=1, title=None)),
+            color=alt.Color("Risk:N", sort=order, legend=None,
+                            scale=alt.Scale(domain=order, range=["#4C8A5C", "#B9A23A", "#C27A2C", "#C2493E"])))
+        st.altair_chart(chart.properties(height=210).configure_view(stroke=None), width="stretch")
+        st.caption(" · ".join(f"{k}: {v}" for k, v in stats["by_prediction"].items()))
     else:
-        empty_state("No analyses recorded yet — try **Analyze Job**.")
+        empty_state("Nothing checked yet.")
 
-st.subheader("Latest analyses")
-latest = repo.list_predictions(8)
+latest = repo.list_predictions(6)
 if latest:
-    st.dataframe(pd.DataFrame(latest)[["created_at", "listing_id", "title", "source_type", "prediction", "risk_score",
-                                       "risk_category", "profile_id"]], hide_index=True, width="stretch")
-else:
-    st.caption("Nothing analysed yet.")
+    st.markdown("#### Recent checks")
+    st.dataframe(pd.DataFrame(latest)[["created_at", "title", "source_type", "prediction", "risk_score",
+                                       "risk_category"]], hide_index=True, width="stretch")
 
-st.subheader("How it works")
+st.markdown("#### How a check works")
 a, b, c = st.columns(3)
 with a:
-    card("Evidence", "<div class='muted'>Transparent rules flag payment requests, personal-data requests, off-platform "
-         "contact, urgency, unrealistic pay, domain issues and missing information — each with the matched text.</div>",
-         step="1")
+    card("Evidence first", "<div class='muted'>Plain rules look for fees, ID or bank-detail requests, WhatsApp-only "
+         "contact, urgency and unrealistic pay, and quote the matching words.</div>", step="1")
 with b:
-    card("Hybrid models", "<div class='muted'>TF-IDF + Logistic Regression / Linear SVM / Random Forest / XGBoost and a "
-         "fine-tuned DistilBERT. Weights, calibration and thresholds are tuned on validation data only.</div>", step="2")
+    card("Two kinds of model", "<div class='muted'>TF-IDF models (Logistic Regression, SVM, Random Forest, XGBoost) "
+         "and DistilBERT score the text. Their weights and thresholds are tuned on validation data only.</div>",
+         step="2")
 with c:
-    card("Decision & review", "<div class='muted'>Risk score, category, recommended action and an explicit "
-         "<b>Needs Review</b> status for uncertain or conflicting cases, routed to human reviewers.</div>", step="3")
+    card("An honest answer", "<div class='muted'>Fake, Genuine or <i>Needs review</i> when the evidence is thin or "
+         "the models disagree. A local LLM can add a plain-language second opinion.</div>", step="3")
 footer()

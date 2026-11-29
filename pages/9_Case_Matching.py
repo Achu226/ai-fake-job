@@ -6,7 +6,7 @@ from src.research.case_matching import search_cases
 from src.security.privacy import extract_identifiers, mask_identifiers
 from src.ui.components import empty_state, require_admin, setup_page
 
-setup_page("Privacy-Safe Case Matching", "🔗", "Find possibly related scam reports without exposing raw identifiers.")
+setup_page("Privacy-Safe Case Matching", subtitle="Find possibly related scam reports without exposing raw identifiers.")
 require_admin()
 
 with st.expander("How matching works and its limits", expanded=False):

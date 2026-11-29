@@ -8,7 +8,7 @@ from src.security.audit import audit
 from src.services import report_service as rs
 from src.ui.components import actor, empty_state, setup_page
 
-setup_page("Reports & Exports", "📦", "Download predictions, evaluation summaries, experiment results and case evidence "
+setup_page("Reports & Exports", subtitle="Download predictions, evaluation summaries, experiment results and case evidence "
            "reports as CSV or JSON. Exports contain masked/redacted text only.")
 
 tab_pred, tab_eval, tab_case, tab_files = st.tabs(["Predictions", "Model comparison", "Case evidence report", "All report files"])

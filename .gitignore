@@ -13,6 +13,7 @@ artifacts/.privacy_key
 # Data (download separately; may contain personal data)
 data/raw/*.csv
 data/raw/uploads/
+data/raw/social/
 data/processed/
 data/external_test/
 data/reviewed_labels/
@@ -25,6 +26,7 @@ data/*.db-*
 artifacts/ml/
 artifacts/dl/
 artifacts/hybrid/
+artifacts/social/
 artifacts/registry.json
 artifacts/runtime_settings.json
 reports/

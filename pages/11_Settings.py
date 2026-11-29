@@ -16,12 +16,12 @@ from src.security.audit import audit
 from src.ui.components import actor, reload_models, require_admin, setup_page
 from src.utils.paths import relative_to_base
 
-setup_page("Settings & System Information", "⚙️")
+setup_page("Settings & System Information")
 require_admin()
 s = config.load_settings()
 
-tab_sys, tab_thr, tab_priv, tab_rules, tab_audit = st.tabs(["System", "Thresholds & weights", "Privacy & retention",
-                                                           "Indicator rules", "Audit log"])
+tab_sys, tab_llm, tab_thr, tab_priv, tab_rules, tab_audit = st.tabs(
+    ["System", "Local LLM", "Thresholds & weights", "Privacy & retention", "Indicator rules", "Audit log"])
 
 with tab_sys:
     dev = device_info()
@@ -32,6 +32,9 @@ with tab_sys:
     c2.metric("Compute", dev["device"].upper(), dev.get("gpu_name", "CPU only"), delta_color="off", border=True)
     c3.metric("Database", db.get("backend", "error"), "OK" if db["ok"] else "unavailable", border=True)
     c4.metric("Tesseract OCR", "available" if ocr["available"] else "missing", border=True)
+    if not config.get_secret("ADMIN_ACCESS_CODE"):
+        st.caption("Admin pages are open because no ADMIN_ACCESS_CODE is set in .env. That is fine on your own "
+                   "computer; set one before sharing the app.")
     st.markdown("**Paths**")
     st.dataframe(pd.DataFrame([{"item": k, "path": relative_to_base(v)} for k, v in {
         "Raw datasets": config.RAW_DIR, "Processed datasets": config.PROCESSED_DIR,
@@ -94,6 +97,26 @@ with tab_thr:
                 st.success("Saved.")
     if s["decision"].get("threshold_overrides"):
         st.info(f"Operating-threshold overrides from the cost-sensitive analysis: {s['decision']['threshold_overrides']}")
+
+with tab_llm:
+    from src.llm import ollama
+
+    llm_status = ollama.status(max_age=0)
+    if not llm_status["available"]:
+        st.warning("Ollama is not reachable at " + config.OLLAMA_URL + ". Install it from ollama.com and run "
+                   "`ollama pull qwen3.5:4b` (a vision model, so it can also read posters).")
+    with st.form("llm"):
+        enabled = st.toggle("Offer a local LLM second opinion", value=s["llm"]["enabled"])
+        models = [m for m in llm_status["models"] if "embed" not in m and not m.startswith("bge")] or [s["llm"]["model"]]
+        current = s["llm"]["model"] if s["llm"]["model"] in models else models[0]
+        model = st.selectbox("Model", models, index=models.index(current),
+                             help="Poster reading needs a vision-capable model (e.g. qwen3.5, gemma3, llava).")
+        timeout = st.number_input("Timeout (seconds)", 10, 900, int(s["llm"]["timeout_seconds"]))
+        if st.form_submit_button("Save"):
+            config.save_settings({"llm": {"enabled": enabled, "model": model, "timeout_seconds": int(timeout)}})
+            audit("settings_changed", actor(), "llm", {"enabled": enabled, "model": model})
+            st.success("Saved.")
+    st.caption("The LLM never changes the model verdict. Its answer is validated and shown as a second opinion.")
 
 with tab_priv:
     p = s["privacy"]

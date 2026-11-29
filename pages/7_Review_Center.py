@@ -7,7 +7,7 @@ from src.services import review_service
 from src.services.report_service import to_csv_bytes
 from src.ui.components import actor, empty_state, pill, reload_models, require_admin, setup_page
 
-setup_page("Review Center", "🧑‍⚖️", "Human verification of uncertain cases (active learning). Unreviewed predictions are "
+setup_page("Review Center", subtitle="Human verification of uncertain cases (active learning). Unreviewed predictions are "
            "never used as training labels.")
 require_admin()
 

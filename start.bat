@@ -78,6 +78,10 @@ if errorlevel 2 (
 "%PY%" scripts\train_baseline.py
 if errorlevel 1 echo WARNING: Training failed - the app will start without models.
 :models_done
+if not exist "artifacts\social\profile_models.joblib" if exist "data\raw\social\instagram_fake_profiles.csv" (
+    echo       Training the recruiter-profile models - about 30 seconds...
+    "%PY%" scripts\train_social.py
+)
 
 rem ---- 4. Launch -------------------------------------------------------
 echo [4/4] Starting the app at http://localhost:%PORT%

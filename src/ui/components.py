@@ -14,11 +14,13 @@ import config
 STYLES_PATH = Path(__file__).with_name("styles.css")
 
 PAGE_SECTIONS = {
-    "Analyze Job": "Detect", "Screenshot & Document Scanner": "Detect", "Recruitment Message Analyzer": "Detect",
-    "Model Training": "Models & Research", "Model Evaluation": "Models & Research", "Research Lab": "Models & Research",
-    "Review Center": "Investigation", "Scam Evidence Timeline": "Investigation",
-    "Privacy-Safe Case Matching": "Investigation", "Reports & Exports": "Administration",
-    "Settings & System Information": "Administration",
+    "Job Advert Check": "Check something", "Document or Screenshot": "Check something",
+    "Message Check": "Check something", "Job Poster Check": "Check something",
+    "Recruiter Profile Check": "Check something",
+    "Model Training": "Models", "Model Evaluation": "Models", "Research Lab": "Models",
+    "Review Center": "Investigate", "Scam Evidence Timeline": "Investigate",
+    "Privacy-Safe Case Matching": "Investigate", "Reports & Exports": "Admin",
+    "Settings & System Information": "Admin",
 }
 PREDICTION_STYLE = {"Fake": ("v-fake", "pill-bad"), "Genuine": ("v-ok", "pill-ok"),
                     "Needs Review": ("v-warn", "pill-warn")}
@@ -26,8 +28,8 @@ CATEGORY_PILL = {"Low": "pill-ok", "Medium": "pill-warn", "High": "pill-bad", "C
 CATEGORY_COLOR = {"Low": "#059669", "Medium": "#D97706", "High": "#EA580C", "Critical": "#E11D48"}
 SEVERITY_PILL = {"high": "pill-bad", "medium": "pill-warn", "low": "pill-grey"}
 SEVERITY_CLASS = {"high": "sev-high", "medium": "sev-medium", "low": "sev-low"}
-ACTION_ICON = {"Proceed Carefully": "✅", "Verify Independently": "🔍", "Avoid Payment and Verify": "⛔",
-               "Submit for Review": "🧑‍⚖️"}
+ACTION_ICON = {"Proceed Carefully": "→", "Verify Independently": "→", "Avoid Payment and Verify": "✕",
+               "Submit for Review": "→"}
 EVIDENCE_DOT = {"automated_finding": "#4F46E5", "user_allegation": "#D97706", "verified_evidence": "#059669",
                 "human_review": "#0EA5E9", "system": "#94A3B8"}
 
@@ -42,25 +44,19 @@ def inject_styles() -> None:
     st.markdown(f"<style>{_stylesheet(STYLES_PATH.stat().st_mtime)}</style>", unsafe_allow_html=True)
 
 
-def setup_page(title: str, icon: str = "🛡️", subtitle: str | None = None, hero: bool = False,
-               hero_chips: list[tuple[str, str]] | None = None) -> None:
-    st.set_page_config(page_title=f"{title} · Fraud Detection", page_icon=icon, layout="wide")
+def setup_page(title: str, icon: str = "", subtitle: str | None = None, header: bool = True) -> None:
+    st.set_page_config(page_title=f"{title} · FraudShield", page_icon=":material/shield:", layout="wide")
     inject_styles()
     config.ensure_directories()
     _init_db()
     with st.sidebar:
         st.markdown(_sidebar_status(), unsafe_allow_html=True)
-        st.text_input("Your name (recorded in the audit log)", key="actor_name", placeholder="e.g. Reviewer A")
-    if hero:
-        chips = "".join(f"<div class='hero-chip'><b>{escape(v)}</b>{escape(k)}</div>" for k, v in (hero_chips or []))
-        st.markdown(f"<div class='app-hero'><span class='badge'>🛡️ v{config.APP_VERSION} · Hybrid ML-DL · runs fully "
-                    f"offline</span><h1>{escape(title)}</h1><p>{escape(subtitle or '')}</p>"
-                    f"<div class='hero-chips'>{chips}</div></div>", unsafe_allow_html=True)
-    else:
-        crumb = PAGE_SECTIONS.get(title, "Platform")
+        st.text_input("Your name (for the audit log)", key="actor_name", placeholder="optional")
+    if header:
+        crumb = PAGE_SECTIONS.get(title, "FraudShield")
         sub = f"<p>{escape(subtitle)}</p>" if subtitle else ""
-        st.markdown(f"<div class='page-head'><div class='icon'>{icon}</div><div><div class='crumb'>{escape(crumb)}</div>"
-                    f"<h1>{escape(title)}</h1>{sub}</div></div>", unsafe_allow_html=True)
+        st.markdown(f"<div class='page-head'><div class='crumb'>{escape(crumb)}</div>"
+                    f"<h1>{escape(title)}</h1>{sub}</div>", unsafe_allow_html=True)
 
 
 @st.cache_data(ttl=300, show_spinner=False)
@@ -88,16 +84,20 @@ def _sidebar_status() -> str:
         pending = prediction_stats()["pending_reviews"]
     except Exception:
         pending = 0
-    return ("<div class='side-card'>"
+    from src.llm import ollama
+
+    llm = ollama.status()
+    return ("<div class='side-card'><div class='title'>System</div>"
             + row("ML model", prod["ml_text"]) + row("Transformer", prod["dl"])
             + row("BiLSTM", prod["lstm"], text_off="Optional")
             + row("Tesseract OCR", _ocr_available(), "Available", "Not installed", warn=True)
+            + row("Local LLM", llm["available"], "Online", "Offline", warn=True)
             + row("Pending reviews", pending == 0, "0", str(pending), warn=True)
             + "</div>")
 
 
 def footer() -> None:
-    st.markdown(f"<div class='app-footer'><span>🛡️ {escape(config.APP_NAME)} · v{config.APP_VERSION}</span>"
+    st.markdown(f"<div class='app-footer'><span>FraudShield · v{config.APP_VERSION}</span>"
                 "<span>Automated risk assessments are not proof of fraud — verify independently.</span></div>",
                 unsafe_allow_html=True)
 
@@ -141,9 +141,7 @@ def actor() -> str:
 def require_admin() -> bool:
     """Gate admin pages behind ADMIN_ACCESS_CODE when it is configured."""
     code = config.get_secret("ADMIN_ACCESS_CODE")
-    if not code:
-        st.info("Local mode: admin pages are not protected. Set ADMIN_ACCESS_CODE in .env to require an access code.",
-                icon="🔓")
+    if not code:  # local single-user mode; the Settings page explains how to add a code
         return True
     if st.session_state.get("admin_ok"):
         return True
@@ -167,8 +165,8 @@ def card(title: str, body_html: str, step: str | None = None) -> None:
     st.markdown(f"<div class='card'>{badge}<h4>{escape(title)}</h4>{body_html}</div>", unsafe_allow_html=True)
 
 
-def empty_state(message: str, icon: str = "ℹ️") -> None:
-    st.info(message, icon=icon)
+def empty_state(message: str, icon: str = "") -> None:
+    st.markdown(f"<div class='note'>{message}</div>", unsafe_allow_html=True)
 
 
 def show_fig(fig) -> None:
@@ -185,9 +183,7 @@ def gauge(risk: float) -> str:
 
 
 def risk_ring(risk: float, category: str) -> str:
-    color = CATEGORY_COLOR.get(category, "#4F46E5")
-    return (f"<div class='ring-holder'><div class='ring' style='--target:{float(risk):.1f};--c:{color}'></div>"
-            f"<div class='num'><div>{risk:.0f}<small>/ 100</small></div></div></div>")
+    return f"<div class='ring-holder'><div class='num'>{risk:.0f}<small>/ 100</small></div></div>"
 
 
 # ------------------------------------------------------------------ analysis result
@@ -197,7 +193,7 @@ def _verdict_html(d: dict) -> str:
     main = (f"<div class='vcard v-main {vclass}'><div class='label'>Prediction</div>"
             f"<div class='value'>{escape(d['prediction'])}</div>"
             f"<div class='sub'>{escape(d['risk_category'])} risk · uncertainty {escape(d['uncertainty_status'])}</div>"
-            f"<div class='action'>{ACTION_ICON.get(action, '•')} {escape(action)}</div></div>")
+            f"<div class='action'>{ACTION_ICON.get(action, '→')} {escape(action)}</div></div>")
     risk = (f"<div class='vcard'><div class='ring-wrap'>{risk_ring(d['risk_score'], d['risk_category'])}<div>"
             f"<div class='label'>Risk score</div>"
             f"<div style='margin-top:6px'>{pill(d['risk_category'] + ' risk', CATEGORY_PILL[d['risk_category']])}</div>"
@@ -215,7 +211,7 @@ def _verdict_html(d: dict) -> str:
     return f"<div class='verdict-grid'>{main}{risk}{conf}</div>"
 
 
-def render_result(result: dict) -> None:
+def render_result(result: dict, text: str | None = None) -> None:
     d = result["decision"]
     st.markdown(_verdict_html(d), unsafe_allow_html=True)
 
@@ -256,7 +252,7 @@ def render_result(result: dict) -> None:
             st.markdown(rows, unsafe_allow_html=True)
             if d["model_agreement"]:
                 ag = d["model_agreement"]
-                st.markdown(pill("✓ Models agree" if ag["agree"] else "⚠ Models disagree",
+                st.markdown(pill("Models agree" if ag["agree"] else "Models disagree",
                                  "pill-ok" if ag["agree"] else "pill-warn"), unsafe_allow_html=True)
         else:
             st.markdown("<span class='muted'>No trained model available.</span>", unsafe_allow_html=True)
@@ -265,30 +261,61 @@ def render_result(result: dict) -> None:
 
     lang = result.get("language") or {}
     if lang.get("code_mixed") or not lang.get("validated_for_model", True):
-        st.info(f"🌐 Language analysis: {lang.get('note')} Scripts: {lang.get('script_shares')} "
+        st.info(f"Language analysis: {lang.get('note')} Scripts: {lang.get('script_shares')} "
                 f"Romanised markers: {lang.get('romanised_hits') or 'none'}")
     if result.get("domain"):
         dom = result["domain"]
-        with st.expander(f"🌐 Website / domain checks — {dom.get('hostname') or dom.get('input_value')}"):
+        with st.expander(f"Website / domain checks — {dom.get('hostname') or dom.get('input_value')}"):
             for f in dom["findings"]:
                 st.markdown(f"- {pill(f['severity'], SEVERITY_PILL.get(f['severity'], 'pill-grey'))} {escape(f['finding'])}",
                             unsafe_allow_html=True)
             for u in dom["unavailable_checks"]:
                 st.markdown(f"- <span class='muted'>{escape(u)}</span>", unsafe_allow_html=True)
     if d["notes"]:
-        with st.expander("📝 Limitations and notes for this assessment"):
+        with st.expander("Limitations and notes for this assessment"):
             for n in d["notes"]:
                 st.markdown(f"- {n}")
     if result.get("related_cases"):
-        with st.expander(f"🔗 Possibly related cases ({len(result['related_cases'])})"):
+        with st.expander(f"Possibly related cases ({len(result['related_cases'])})"):
             for rc in result["related_cases"]:
                 st.markdown(f"**{escape(rc['title'] or rc['listing_id'])}** · `{rc['listing_id']}` · score {rc['score']:.2f} "
                             f"({rc['confidence']})  \n" + "  \n".join(f"– {escape(r)}" for r in rc["reasons"]))
             st.caption("A match means 'possibly related', not that the companies are identical or fraudulent.")
     if result.get("listing_id"):
         st.caption(f"Saved as listing `{result['listing_id']}` · submission `{result['submission_id']}`")
-    st.markdown(f"<div class='disclaimer'><span>⚠️</span><span>{escape(d['disclaimer'])}</span></div>",
-                unsafe_allow_html=True)
+    if text:
+        llm_panel(text, key=f"llm_{result.get('submission_id') or id(result)}")
+    st.markdown(f"<div class='disclaimer'><span>{escape(d['disclaimer'])}</span></div>", unsafe_allow_html=True)
+
+
+def llm_panel(text: str, key: str, kind: str = "job advertisement") -> None:
+    """Optional second opinion from a local Ollama model, shown next to (never instead of) the model verdict."""
+    from src.llm import ollama
+
+    if not ollama.status()["available"]:
+        st.caption("Local LLM second opinion: Ollama is not running (start it to enable this).")
+        return
+    if st.button("Ask the local LLM for a second opinion", key=key, icon=":material/forum:"):
+        with st.spinner(f"Asking {ollama.model_name()} on this computer..."):
+            st.session_state[key + "_out"] = ollama.second_opinion(text, kind)
+    out = st.session_state.get(key + "_out")
+    if out:
+        render_llm_opinion(out)
+
+
+def render_llm_opinion(out: dict) -> None:
+    if out.get("error"):
+        st.warning(f"The local LLM could not answer: {out['error']}")
+        return
+    style = {"likely_fake": "pill-bad", "suspicious": "pill-warn", "likely_genuine": "pill-ok"}
+    flags = "".join(f"<li>{escape(f)}</li>" for f in out.get("red_flags", [])[:8])
+    risk = f"risk {out['risk']}/100"
+    st.markdown(f"<div class='llm'><div class='who'>Second opinion · {escape(out.get('model', ''))}</div>"
+                f"<div style='margin:6px 0'>{pill(out['verdict'].replace('_', ' '), style.get(out['verdict'], 'pill-grey'))}"
+                f"{pill(risk, 'pill-grey')}</div><div>{escape(out.get('explanation', ''))}</div>"
+                + (f"<ul class='steps' style='margin-top:8px'>{flags}</ul>" if flags else "")
+                + "<div class='muted' style='margin-top:8px;font-size:.78rem'>A language model can be wrong or "
+                  "overconfident. Treat this as a reading aid, not evidence.</div></div>", unsafe_allow_html=True)
 
 
 def mode_selector(key: str = "mode") -> str:
@@ -298,9 +325,9 @@ def mode_selector(key: str = "mode") -> str:
     if status.get("lstm"):
         options.append("lstm")
     default = config.load_settings()["hybrid"]["default_mode"]
-    labels = {"hybrid": "Hybrid ML + DL", "ml": "ML only", "dl": "DL only (DistilBERT)", "lstm": "BiLSTM (experimental)"}
+    labels = {"hybrid": "Hybrid ML + DL", "ml": "ML only", "dl": "DistilBERT only", "lstm": "BiLSTM (experimental)"}
     choice = st.segmented_control("Detection mode", options, default=default if default in options else "hybrid",
                                   format_func=labels.get, key=key)
     if choice in ("hybrid", "dl") and not status.get("dl"):
-        st.caption("⚠️ No transformer model trained yet — falls back to ML-only scoring.")
+        st.caption("No transformer model trained yet — falls back to ML-only scoring.")
     return choice or "hybrid"

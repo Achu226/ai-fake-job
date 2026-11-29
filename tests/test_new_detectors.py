@@ -1,0 +1,54 @@
+"""Poster checks, recruiter-profile features/rules and LLM output validation (no Ollama needed)."""
+import cv2
+import numpy as np
+import pytest
+
+from src.features.poster import find_qr_codes, poster_flags
+from src.llm.ollama import parse_opinion
+from src.social.profile import profile_features, profile_flags
+
+
+def test_poster_flags_contact_only_and_guarantee():
+    flags = poster_flags("Data entry job. 100% job guarantee. Call +91 98765 43210")
+    texts = " ".join(f["text"] for f in flags)
+    assert "phone number" in texts and "guaranteed" in texts
+
+
+def test_poster_flags_quiet_when_company_site_given():
+    assert poster_flags("Accountant at Northwind. Apply at careers.northwind.com, call +1 555 010 2233") == []
+
+
+def test_qr_code_is_decoded():
+    qr = cv2.resize(cv2.QRCodeEncoder.create().encode("http://example.xyz/apply"), (240, 240),
+                    interpolation=cv2.INTER_NEAREST)
+    canvas = np.full((400, 400), 255, np.uint8)
+    canvas[80:320, 80:320] = qr
+    ok, png = cv2.imencode(".png", canvas)
+    assert find_qr_codes(png.tobytes()) == ["http://example.xyz/apply"]
+
+
+def test_profile_features_match_dataset_definitions():
+    f = profile_features("@jobs2024", "Jobs 2024", "DM for work", True, False, False, 3, 120, 900)
+    assert f["nums/length username"] == pytest.approx(4 / 8, abs=0.01)
+    assert f["fullname words"] == 2 and f["name==username"] == 1 and f["description length"] == 11
+
+
+def test_profile_flags_catch_recruiter_scam_bio():
+    flags = profile_flags("hr.hiring2024", "Earn Rs 2000 daily, DM for job details. Registration fee refundable",
+                          "wa.me/919800000000", "Amazon", verified=False, followers=150, account_age_days=10)
+    severities = [f.severity for f in flags]
+    assert "high" in severities and len(flags) >= 5
+
+
+@pytest.mark.parametrize("raw,verdict,risk", [
+    ('{"verdict": "likely_fake", "risk": 140, "red_flags": "fee"}', "likely_fake", 100),
+    ('noise {"verdict": "maybe", "risk": "x"} tail', "suspicious", 50),
+])
+def test_llm_output_is_validated(raw, verdict, risk):
+    out = parse_opinion(raw)
+    assert out["verdict"] == verdict and out["risk"] == risk and isinstance(out["red_flags"], list)
+
+
+def test_llm_garbage_raises():
+    with pytest.raises(ValueError):
+        parse_opinion("I cannot answer that")

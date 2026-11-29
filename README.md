@@ -85,7 +85,10 @@ its evidence, (c) know when it is unsure, and (d) protect the personal data it h
 | 9 | Evidence Timeline — submissions, listing changes, risk changes, reports, evidence files (SHA-256), verifications | `src/research/evidence_timeline.py` |
 | 10 | Case Matching — keyed-hash identifier matching + TF-IDF similarity, masked identifiers | `src/research/case_matching.py`, `src/security/privacy.py` |
 | 11 | Reports & Exports — CSV/JSON predictions, evaluation summaries, case reports, ZIP of report files | `src/services/report_service.py` |
-| 12 | Settings & System — CUDA/CPU, DB status, OCR status, thresholds, weights, calibration, retention, rules, audit log | `config.py` |
+| 12 | Settings & System — CUDA/CPU, DB status, OCR status, local LLM model, thresholds, weights, calibration, retention, rules, audit log | `config.py` |
+| 13 | **Job Poster Check** — poster photo/screenshot → Tesseract OCR or local vision LLM transcription, QR-code decoding + link checks, poster-specific rules, then the hybrid ML-DL score | `pages/12_Poster_Check.py`, `src/features/poster.py` |
+| 14 | **Recruiter Profile Check** — Instagram/Facebook/Telegram recruiter account: fake-account model (Logistic Regression, Random Forest, XGBoost, PyTorch MLP) + recruitment-scam bio/handle/link rules | `pages/13_Profile_Check.py`, `src/social/profile.py` |
+| 15 | **Local LLM second opinion** (optional, Ollama, offline) on every check; validated JSON, never overrides the model verdict | `src/llm/ollama.py` |
 
 ### Research features (all implemented, tested and runnable from the UI and scripts)
 
@@ -172,8 +175,21 @@ python scripts\train_lstm.py --epochs 6                    # optional experiment
 python scripts\evaluate_models.py                          # rebuild calibrated profiles + PNG plots
 python scripts\evaluate_models.py --experiments            # + cost, adversarial, domain-shift, limited-data experiments
 streamlit run app.py                                       # launch the app at http://localhost:8501
+python scripts\train_social.py                             # recruiter-profile models (~30 s, CPU)
 python -m pytest                                           # run the automated tests
 ```
+
+**Recruiter-profile dataset.** Download the Instagram fake-profile dataset (5,000 labeled profiles, MIT licence) from
+<https://huggingface.co/datasets/djsuriya19/instagram_bot_detection> to `data/raw/social/instagram_fake_profiles.csv`.
+Optionally add the InstaFake research dataset (<https://github.com/fcakyon/instafake-dataset>, `data/fake-v1.0/*.json`,
+saved as `data/raw/social/instafake_fakeAccountData.json` / `instafake_realAccountData.json`); training then also reports
+an independent external score. Measured: XGBoost test AP 0.999 (same-dataset split, optimistic) and InstaFake AUC
+0.98 / PyTorch MLP AUC 0.99 (independent data).
+
+**Local LLM (optional).** Install Ollama (<https://ollama.com>) and run `ollama pull qwen3.5:4b` (a vision model, so it
+can also read posters). Choose another model under Settings → Local LLM. Without a GPU an answer takes 20–90 s.
+
+**OCR.** Install Tesseract: `winget install UB-Mannheim.TesseractOCR`.
 
 Useful options: `train_baseline.py --reuse-split --models logreg linear_svm --no-group-split`,
 `train_transformer.py --batch-size 8 --max-length 192 --max-train-samples 2000 --cpu`.
@@ -311,6 +327,11 @@ page with `streamlit.testing`.
 * Domain age / WHOIS / reputation are **not** checked (no authorized data source configured) and are reported as such.
 * The rule weights and risk-score blend are expert heuristics, not learned parameters.
 * Tesseract is an external dependency; OCR quality varies with screenshot quality.
+* Poster checking has no labeled poster dataset: posters are judged by their text (OCR/LLM), QR links and poster rules,
+  not by a trained image model.
+* The profile model learned *fake accounts* in general from Instagram metadata; recruitment-specific evidence comes from
+  the bio/handle/link rules. Profiles are typed in by the user — the app never logs in to or scrapes social networks.
+* The local LLM can be wrong or overconfident; it is shown as a second opinion only.
 
 ## 15. Future enhancements
 

@@ -9,7 +9,7 @@ from src.services.report_service import model_comparison
 from src.ui.components import empty_state, setup_page, show_fig
 from src.utils.metrics_helpers import read_json
 
-setup_page("Model Evaluation", "📊", "All numbers below are computed from stored predictions on the held-out test split "
+setup_page("Model Evaluation", subtitle="All numbers below are computed from stored predictions on the held-out test split "
            "(never used for training, model selection or threshold tuning).")
 
 

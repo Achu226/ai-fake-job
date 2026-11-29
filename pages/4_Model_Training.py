@@ -15,7 +15,7 @@ from src.services.training_service import launch_background_job, list_jobs, reco
 from src.ui.components import actor, reload_models, require_admin, setup_page
 from src.utils.paths import relative_to_base
 
-setup_page("Model Training", "🧠", "Prepare datasets, train and compare models, and manage checkpoints.")
+setup_page("Model Training", subtitle="Prepare datasets, train and compare models, and manage checkpoints.")
 require_admin()
 settings = config.load_settings()
 

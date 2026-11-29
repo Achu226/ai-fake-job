@@ -14,7 +14,7 @@ from src.services.report_service import to_csv_bytes, to_json_bytes
 from src.ui.components import actor, empty_state, get_manager, require_admin, setup_page, show_fig
 from src.utils.metrics_helpers import write_json, timestamp_slug
 
-setup_page("Research Lab", "🧪", "Reproducible experiments. Every result here is computed on demand from real data "
+setup_page("Research Lab", subtitle="Reproducible experiments. Every result here is computed on demand from real data "
            "and saved under reports/experiments/.")
 require_admin()
 manager = get_manager()

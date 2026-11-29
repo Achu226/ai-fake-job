@@ -8,7 +8,7 @@ from src.research import evidence_timeline as tl
 from src.services.report_service import case_report, to_json_bytes
 from src.ui.components import EVIDENCE_DOT, actor, empty_state, pill, setup_page
 
-setup_page("Scam Evidence Timeline", "🕒", "Append-only history of submissions, predictions, listing changes, reports, "
+setup_page("Scam Evidence Timeline", subtitle="Append-only history of submissions, predictions, listing changes, reports, "
            "evidence and verification results per listing. Inclusion in the timeline does not make a claim authentic.")
 
 listings = repo.listing_ids()

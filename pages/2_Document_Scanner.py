@@ -7,15 +7,15 @@ from src.security.file_validation import validate_upload
 from src.services.detection_service import analyze
 from src.ui.components import actor, get_manager, mode_selector, render_result, setup_page
 
-setup_page("Screenshot & Document Scanner", "📄",
-           "Upload a screenshot (PNG/JPG/WEBP), PDF, DOCX or TXT. Extracted text is shown for correction before analysis.")
+setup_page("Document or Screenshot", subtitle="Offer letters, appointment letters and screenshots (PDF, DOCX, TXT, "
+           "PNG, JPG). You can correct the extracted text before it is checked.")
 
 tab_doc, tab_logo = st.tabs(["Scan advertisement", "Logo impersonation check"])
 
 with tab_doc:
     ocr = tesseract_status()
     if ocr["available"]:
-        st.caption(f"✅ Tesseract {ocr['version']} available · languages: {', '.join(ocr.get('languages', []))}")
+        st.caption(f"Tesseract {ocr['version']} available · languages: {', '.join(ocr.get('languages', []))}")
     else:
         st.warning(f"OCR unavailable: {ocr['message']} PDF, DOCX and TXT extraction still work; for screenshots you can "
                    "type the text into the box below.")
@@ -59,7 +59,7 @@ with tab_doc:
                 source, mode, get_manager(), actor())
     if st.session_state.get("scan_analysis"):
         st.divider()
-        render_result(st.session_state["scan_analysis"])
+        render_result(st.session_state["scan_analysis"], text)
 
 with tab_logo:
     refs = list_references()

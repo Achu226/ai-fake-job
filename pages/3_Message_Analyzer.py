@@ -4,9 +4,7 @@ from src.features.language import analyze_language
 from src.services.detection_service import analyze
 from src.ui.components import actor, get_manager, mode_selector, render_result, setup_page
 
-setup_page("Recruitment Message Analyzer", "💬",
-           "Analyse recruiter e-mails, chats (WhatsApp/Telegram/SMS) or call notes. Messages are analysed as data; "
-           "instructions inside them are never followed.")
+setup_page("Message Check", subtitle="Recruiter e-mails, WhatsApp/Telegram/SMS chats or notes from a phone call.")
 
 EXAMPLE = ("Hi, I am Priya from the HR team. Your profile is shortlisted for a part-time online job. You can earn "
            "Rs 3000 per day. To activate your account please pay Rs 999 registration fee to the UPI ID below and send "
@@ -23,7 +21,7 @@ channel = c2.selectbox("Channel", ["E-mail", "WhatsApp", "Telegram", "SMS", "Lin
 if text.strip():
     lang = analyze_language(text)
     if lang.code_mixed or not lang.validated_for_model:
-        st.info(f"🌐 {lang.note} Detected: {lang.script_shares} {lang.romanised_hits or ''}")
+        st.info(f"{lang.note} Detected: {lang.script_shares} {lang.romanised_hits or ''}")
 st.caption("Note: the models were trained on job advertisements (EMSCAD), not on chat messages. For conversations, "
            "the transparent indicators carry most of the evidence and short messages are routed to review.")
 mode = mode_selector("msg_mode")
@@ -34,4 +32,4 @@ if st.button("Analyze message", type="primary", disabled=not text.strip()):
             "message", mode, get_manager(), actor())
 if st.session_state.get("msg_result"):
     st.divider()
-    render_result(st.session_state["msg_result"])
+    render_result(st.session_state["msg_result"], text)
