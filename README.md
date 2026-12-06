@@ -89,6 +89,7 @@ its evidence, (c) know when it is unsure, and (d) protect the personal data it h
 | 13 | **Job Poster Check** — poster photo/screenshot → Tesseract OCR or local vision LLM transcription, QR-code decoding + link checks, poster-specific rules, then the hybrid ML-DL score | `pages/12_Poster_Check.py`, `src/features/poster.py` |
 | 14 | **Recruiter Profile Check** — Instagram/Facebook/Telegram recruiter account: fake-account model (Logistic Regression, Random Forest, XGBoost, PyTorch MLP) + recruitment-scam bio/handle/link rules | `pages/13_Profile_Check.py`, `src/social/profile.py` |
 | 15 | **Local LLM second opinion** (optional, Ollama, offline) on every check; validated JSON, never overrides the model verdict | `src/llm/ollama.py` |
+| 16 | **Bulk CSV check** — upload a CSV (up to 2,000 rows), map its columns, get every advert's verdict, risk and warning signs; download the results. Nothing is saved | `pages/15_Bulk_Check.py`, `src/services/bulk_service.py` |
 
 ### Research features (all implemented, tested and runnable from the UI and scripts)
 

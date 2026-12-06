@@ -6,6 +6,8 @@ import re
 
 import numpy as np
 
+from src.features.url_features import URL_SHORTENERS
+
 PHONE = re.compile(r"(?<!\d)(?:\+?\d[\d\s-]{8,14}\d)(?!\d)")
 FREE_MAIL = re.compile(r"[\w.+-]+@(gmail|yahoo|hotmail|outlook|rediffmail|ymail)\.", re.I)
 WEBSITE = re.compile(r"\b(?:https?://|www\.)\S+|\b[\w-]+\.(?:com|in|org|net|co|io)\b", re.I)
@@ -26,11 +28,16 @@ def find_qr_codes(image: bytes) -> list[str]:
     return [d for d in (decoded if ok else []) if d]
 
 
+def _host(url: str) -> str:
+    return re.sub(r"^(https?://)?(www\.)?", "", url.lower()).split("/")[0]
+
+
 def poster_flags(text: str) -> list[dict]:
     """Extra contact/claim checks for posters. Each flag: severity, text, evidence."""
     flags = []
     phones, mails = PHONE.findall(text), FREE_MAIL.findall(text)
-    has_site = bool(WEBSITE.search(FREE_MAIL.sub("", text)))
+    # A shortened link (bit.ly etc.) hides its destination, so it is not a website the candidate can verify.
+    has_site = any(_host(m.group(0)) not in URL_SHORTENERS for m in WEBSITE.finditer(FREE_MAIL.sub("", text)))
     if (phones or mails) and not has_site:
         flags.append({"severity": "medium", "text": "Only a phone number or personal e-mail is given: no company "
                       "website, office address or careers page to verify.", "evidence": ""})

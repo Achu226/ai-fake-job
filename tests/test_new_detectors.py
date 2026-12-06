@@ -18,6 +18,11 @@ def test_poster_flags_quiet_when_company_site_given():
     assert poster_flags("Accountant at Northwind. Apply at careers.northwind.com, call +1 555 010 2233") == []
 
 
+def test_poster_flags_shortened_link_is_not_a_company_site():
+    flags = poster_flags("Work from home. WhatsApp HR +91 90000 12345\nQR link: http://bit.ly/fast-job-apply")
+    assert any("phone number" in f["text"] for f in flags)
+
+
 def test_qr_code_is_decoded():
     qr = cv2.resize(cv2.QRCodeEncoder.create().encode("http://example.xyz/apply"), (240, 240),
                     interpolation=cv2.INTER_NEAREST)

@@ -13,6 +13,7 @@ PAGES = {
         st.Page("pages/13_Profile_Check.py", title="Recruiter profile", icon=":material/account_circle:"),
         st.Page("pages/3_Message_Analyzer.py", title="Message or e-mail", icon=":material/chat:"),
         st.Page("pages/2_Document_Scanner.py", title="Document or screenshot", icon=":material/description:"),
+        st.Page("pages/15_Bulk_Check.py", title="Many adverts (CSV)", icon=":material/table_view:"),
     ],
     "Investigate": [
         st.Page("pages/7_Review_Center.py", title="Review queue", icon=":material/rule:"),
