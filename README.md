@@ -1,4 +1,66 @@
-# Hybrid ML-DL Based Fake Job and Recruitment Fraud Detection Platform
+<div align="center">
+
+# 🛡️ FraudShield
+
+**Got a job offer that feels too good? Check it before you pay, share or reply.**
+
+A free, offline fake-job and recruitment-scam checker for job seekers in India: job adverts, LinkedIn/Naukri links,
+posters, WhatsApp/Telegram chats, recruiter profiles and Hindi/Hinglish messages.
+
+![Python](https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white)
+![Streamlit](https://img.shields.io/badge/Streamlit-app-FF4B4B?logo=streamlit&logoColor=white)
+![PyTorch](https://img.shields.io/badge/PyTorch-DistilBERT-EE4C2C?logo=pytorch&logoColor=white)
+![scikit-learn](https://img.shields.io/badge/scikit--learn-ML-F7931E?logo=scikitlearn&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-REST%20API-009688?logo=fastapi&logoColor=white)
+![Tests](https://img.shields.io/badge/tests-150%20passing-2E7D32)
+![Runs offline](https://img.shields.io/badge/runs-100%25%20offline-455A64)
+
+</div>
+
+<p align="center"><img src="docs/images/result.png" alt="FraudShield flags a fake work-from-home offer as Fake, risk 88 of 100, with the evidence behind it" width="900"></p>
+
+## What it does
+
+| Check | How |
+|---|---|
+| 🔗 **Job link** | Is the LinkedIn / Naukri / Indeed link real, or a look-alike site like `linkedln.com`? Then scores the job text |
+| 📄 **Job advert** | Classical ML + fine-tuned DistilBERT hybrid, plus 20+ transparent scam rules showing the exact words that triggered them |
+| 🖼️ **Job poster** | Reads the poster with OCR, decodes QR codes, catches design-template contacts like `+123-456-7890` |
+| 💬 **WhatsApp / Telegram chat** | Import an exported chat, pick the recruiter, check only their messages |
+| 🇮🇳 **Hindi & Hinglish** | Devanagari and romanised Hinglish rules plus an Indian scam-message model (Telegram "task" scams, fees, OTP requests) |
+| 🏢 **Company check** | Claims to be TCS / Infosys / Amazon but uses Gmail or `infosys-careers.in`? Flagged |
+| 👤 **Recruiter profile** | Fake-account model for Instagram / Facebook / Telegram recruiters |
+| 🚩 **Community reports** | Report a scam once; anyone who later checks the same phone, UPI ID, e-mail or website is warned |
+| 🧩 **Browser extension** | A *Check this job* button on LinkedIn, Naukri, Indeed and 5 more job sites |
+| 📊 **Bulk CSV, API, reports** | Check up to 2,000 adverts at once, REST API, complaint PDF for cybercrime.gov.in |
+
+Every result says **Fake**, **Genuine** or **Needs Review**, with a 0–100 risk score, the evidence, and what to verify
+next. Nothing leaves your computer: no cloud APIs, and the optional LLM second opinion runs locally with Ollama.
+
+### How well it works (measured on held-out test data)
+
+| Model | Test set | Precision | Recall (fakes caught) |
+|---|---|---|---|
+| ML + DistilBERT hybrid (job adverts) | 2,554 EMSCAD postings | **0.92** | **0.75** |
+| Indian scam-message model | 234 real Indian SMS and messages | **0.89** | **0.87** |
+
+<p align="center"><img src="docs/images/home.png" alt="FraudShield home page with a paste box and quick links to check a job link, poster, recruiter profile or full advert" width="900"></p>
+
+## Quick start (Windows)
+
+```powershell
+git clone https://github.com/Achu226/ai-fake-job.git
+cd ai-fake-job
+.\start.bat
+```
+
+`start.bat` sets up Python, the database and the baseline models, then opens <http://localhost:8501>. Download the
+dataset first ([§7](#7-dataset)); full setup (GPU, OCR, training) is in [§8](#8-installation-windows-powershell) and
+[§9](#9-usage).
+
+---
+
+# Full project report: Hybrid ML-DL Based Fake Job and Recruitment Fraud Detection Platform
 
 A research-oriented Streamlit application that analyses job advertisements, recruiter messages, screenshots and
 documents for recruitment-fraud risk. It combines transparent rule-based indicators, classical machine learning
@@ -170,7 +232,8 @@ style of one source instead of what a scam looks like.
 ## 8. Installation (Windows PowerShell)
 
 ```powershell
-cd "E:\AI FAKE JOB"
+git clone https://github.com/Achu226/ai-fake-job.git
+cd ai-fake-job
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 # GPU build of PyTorch (adjust the CUDA version to your driver; see https://pytorch.org/get-started/locally/)
