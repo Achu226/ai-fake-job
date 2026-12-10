@@ -57,3 +57,13 @@ def test_api_key_enforced(client, monkeypatch):
     assert client.post("/v1/message", json={"text": SCAM}).status_code == 401
     ok = client.post("/v1/message?save=false", json={"text": SCAM}, headers={"X-API-Key": "secret-test-key"})
     assert ok.status_code == 200
+
+
+def test_link_endpoint_for_browser_extension(client):
+    page = "\n".join(["Sign in", "Data Entry Executive", "About the job", SCAM, "Similar jobs", "Pay fee job"])
+    body = client.post("/v1/link?save=false", json={"url": "https://www.linkedln.com/jobs/view/123456789",
+                                                    "page_text": page}).json()
+    assert body["link"]["status"] == "lookalike"
+    assert any(s["rule_id"] == "upfront_payment" for s in body["warning_signs"])
+    short = client.post("/v1/link?save=false", json={"url": "", "page_text": "Sign in Easy Apply Save"})
+    assert short.status_code == 422

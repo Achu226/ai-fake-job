@@ -12,6 +12,9 @@
   --line-soft: color-mix(in srgb, currentColor 8%, transparent);
   --tint: color-mix(in srgb, currentColor 4%, transparent);
   --muted: color-mix(in srgb, currentColor 62%, transparent);
+  /* motion tokens: short for feedback, longer for content arriving; exits never wait */
+  --ease-out: cubic-bezier(.22, .61, .36, 1);
+  --dur-fast: 140ms; --dur-base: 260ms; --dur-slow: 460ms;
 }
 
 [data-testid="stMainBlockContainer"], .block-container { padding-top: 2.4rem; max-width: 1180px; }
@@ -126,6 +129,49 @@ h1, h2, h3 { letter-spacing: -.01em; }
 .factor span:last-child { color: var(--muted); text-align: right; }
 .llm { border: 1px dashed var(--line); border-radius: 6px; padding: 14px 16px; margin-top: 10px; }
 .llm .who { font-size: .72rem; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); }
+
+/* job-link verdict */
+.linkcheck { border: 1px solid var(--line); border-left: 4px solid var(--vc, var(--line)); border-radius: 6px;
+  padding: 14px 18px; margin: 4px 0 14px; }
+.linkcheck .label { font-size: .72rem; text-transform: uppercase; letter-spacing: .09em; color: var(--muted); font-weight: 600; }
+.linkcheck .value { font-family: var(--serif); font-size: 1.35rem; font-weight: 700; color: var(--vc, inherit); margin: 2px 0 4px; }
+.linkcheck .url { font-family: var(--mono); font-size: .78rem; color: var(--muted); word-break: break-all; }
+.linkcheck ul { margin: 8px 0 0; padding-left: 1.1rem; font-size: .88rem; }
+.how { counter-reset: how; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 0 0 1.2rem; }
+@media (max-width: 900px) { .how { grid-template-columns: 1fr; } }
+.how div { border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; font-size: .86rem; color: var(--muted); }
+.how div::before { counter-increment: how; content: counter(how); display: block; font-family: var(--serif);
+  font-weight: 700; font-size: 1.1rem; color: var(--accent); }
+.how kbd { font-family: var(--mono); font-size: .75rem; border: 1px solid var(--line); border-bottom-width: 2px;
+  border-radius: 4px; padding: 0 5px; color: inherit; }
+
+/* motion: content arrives with a short rise; feedback states change quickly */
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.page-head, .intro { animation: rise var(--dur-slow) var(--ease-out) both; }
+.verdict-grid, .linkcheck, .llm, .how { animation: rise var(--dur-slow) var(--ease-out) both; }
+.vcard { animation: rise var(--dur-slow) var(--ease-out) both; }
+.vcard:nth-child(2) { animation-delay: 70ms; } .vcard:nth-child(3) { animation-delay: 140ms; }
+.ind { animation: rise var(--dur-base) var(--ease-out) both; }
+.ind:nth-of-type(2) { animation-delay: 50ms; } .ind:nth-of-type(3) { animation-delay: 100ms; }
+.ind:nth-of-type(4) { animation-delay: 150ms; } .ind:nth-of-type(n+5) { animation-delay: 200ms; }
+.conf-bar .fill, .mini-bar span { transform-origin: left; animation: grow var(--dur-slow) var(--ease-out) both; }
+.card, .timeline-item .box, .side-card { transition: border-color var(--dur-fast) ease, transform var(--dur-fast) ease,
+  box-shadow var(--dur-fast) ease; }
+.card:hover, .timeline-item .box:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  transform: translateY(-1px); box-shadow: 0 2px 10px -6px color-mix(in srgb, currentColor 40%, transparent); }
+[data-testid="stPageLink-NavLink"] { transition: background-color var(--dur-fast) ease, transform var(--dur-fast) ease; }
+[data-testid="stPageLink-NavLink"]:hover { transform: translateX(2px); }
+[data-testid="stSidebarNavLink"] { transition: background-color var(--dur-fast) ease; }
+.stButton button, .stDownloadButton button { transition: transform var(--dur-fast) ease, background-color var(--dur-fast) ease,
+  border-color var(--dur-fast) ease; }
+.stButton button:active, .stDownloadButton button:active { transform: scale(.98); }
+@media (prefers-reduced-motion: reduce) {
+  .page-head, .intro, .verdict-grid, .linkcheck, .llm, .how, .vcard, .ind, .conf-bar .fill, .mini-bar span { animation: none; }
+  .card, .timeline-item .box, .side-card, [data-testid="stPageLink-NavLink"], .stButton button, .stDownloadButton button {
+    transition: none; }
+  .card:hover, .timeline-item .box:hover, [data-testid="stPageLink-NavLink"]:hover { transform: none; }
+}
 
 .app-footer { margin-top: 3rem; padding-top: 14px; border-top: 1px solid var(--line); display: flex;
   justify-content: space-between; flex-wrap: wrap; gap: 8px; font-size: .78rem; color: var(--muted); }

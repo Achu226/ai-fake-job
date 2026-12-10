@@ -301,6 +301,30 @@ def complaint_tools(result: dict) -> None:
                        icon=":material/picture_as_pdf:")
     with c2.expander("Text to paste into a complaint form (cybercrime.gov.in / 1930)"):
         st.code(complaint_summary(result), language=None, wrap_lines=True)
+    if result.get("submission_id"):
+        report_scam_button(result)
+
+
+def report_scam_button(result: dict) -> None:
+    """Community report: the phone numbers, e-mails, UPI IDs and sites in this check warn the next person."""
+    from src.research.evidence_timeline import add_report
+
+    sid = result["submission_id"]
+    done = st.session_state.setdefault("reported", set())
+    if sid in done:
+        st.success("Reported. Anyone who checks a job with the same phone, e-mail, UPI ID or website will be warned.",
+                   icon=":material/campaign:")
+        return
+    with st.popover("This is a scam: report it", icon=":material/campaign:"):
+        st.caption("Your report is saved on this server only. The phone numbers, e-mails, UPI IDs and websites "
+                   "in this check are stored as keyed hashes, never in plain text, and used to warn others.")
+        what = st.selectbox("What happened?", ["They asked me to pay", "They asked for my documents / OTP",
+                                               "Fake company or recruiter", "Other"], key=f"rtype_{sid}")
+        note = st.text_area("Anything else? (optional)", max_chars=1000, key=f"rnote_{sid}")
+        if st.button("Send report", type="primary", key=f"rsend_{sid}"):
+            add_report(result["listing_id"], actor(), "user_scam_report", f"{what}. {note}".strip(), submission_id=sid)
+            done.add(sid)
+            st.rerun()
 
 
 def llm_panel(text: str, key: str, kind: str = "job advertisement") -> None:

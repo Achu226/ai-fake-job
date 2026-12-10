@@ -8,6 +8,7 @@ ASSETS = Path(__file__).resolve().parent / "assets"
 PAGES = {
     "": [st.Page("pages/0_Home.py", title="Home", icon=":material/home:", default=True)],
     "Check something": [
+        st.Page("pages/16_Job_Link.py", title="Job link", icon=":material/link:"),
         st.Page("pages/1_Analyze_Job.py", title="Job advert", icon=":material/work:"),
         st.Page("pages/12_Poster_Check.py", title="Job poster", icon=":material/image:"),
         st.Page("pages/13_Profile_Check.py", title="Recruiter profile", icon=":material/account_circle:"),

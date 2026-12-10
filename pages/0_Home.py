@@ -40,7 +40,10 @@ if st.session_state.get("home_result"):
     st.divider()
 
 st.markdown("#### Or check something specific")
-a, b, c = st.columns(3)
+z, a, b, c = st.columns(4)
+with z:
+    st.page_link("pages/16_Job_Link.py", label="A job link", icon=":material/link:")
+    st.caption("LinkedIn, Naukri or any portal. Checks the link is real, then the job.")
 with a:
     st.page_link("pages/12_Poster_Check.py", label="A job poster image", icon=":material/image:")
     st.caption("Photo or screenshot of a poster. Reads the text and any QR code.")

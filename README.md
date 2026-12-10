@@ -90,6 +90,13 @@ its evidence, (c) know when it is unsure, and (d) protect the personal data it h
 | 14 | **Recruiter Profile Check** — Instagram/Facebook/Telegram recruiter account: fake-account model (Logistic Regression, Random Forest, XGBoost, PyTorch MLP) + recruitment-scam bio/handle/link rules | `pages/13_Profile_Check.py`, `src/social/profile.py` |
 | 15 | **Local LLM second opinion** (optional, Ollama, offline) on every check; validated JSON, never overrides the model verdict | `src/llm/ollama.py` |
 | 16 | **Bulk CSV check** — upload a CSV (up to 2,000 rows), map its columns, get every advert's verdict, risk and warning signs; download the results. Nothing is saved | `pages/15_Bulk_Check.py`, `src/services/bulk_service.py` |
+| 17 | **Job Link Check** — paste a LinkedIn/Naukri/Indeed (15 portals) link: real-portal and job-id check, look-alike domain detection; then paste the page text (Ctrl+A, Ctrl+C), menus and portal banners are stripped and the job is scored. Nothing is fetched (portals block and forbid scraping) | `pages/16_Job_Link.py`, `src/features/job_link.py` |
+| 18 | **Template-placeholder contacts** — posters/adverts with design-template contacts (+123-456-7890, reallygreatsite.com, lorem ipsum) are flagged high-severity → *Needs Review* (evidence-only rule, not a model feature) | `src/features/risk_indicators.py` (`EVIDENCE_RULES`) |
+| 19 | **Company check** — a job claiming to be TCS, Infosys, Amazon, HDFC Bank… (24 brands) but using a Gmail address or a look-alike domain (infosys-careers.in) is flagged high-severity; hiring platforms (Workday, Greenhouse, Naukri…) are allowed | `src/features/company_check.py` |
+| 20 | **WhatsApp / Telegram chat import** — upload WhatsApp *Export chat* (.txt/.zip, Android or iPhone) or Telegram Desktop JSON; pick the recruiter and only their messages are checked | `pages/3_Message_Analyzer.py`, `src/features/chat_import.py` |
+| 21 | **Community scam reports** — "This is a scam: report it" on every result; any later check with the same phone, e-mail, UPI ID or website (keyed-hash match, never plain text) gets a high-severity *reported by others* warning. Reviewer-confirmed frauds count too | `src/services/detection_service.py` (`community_indicators`) |
+| 22 | **Hindi / Hinglish** — Devanagari and romanised Hinglish rules (fees, documents/OTP, easy money, urgency) + Telegram task-scam rule, and an Indian scam-message model for chats and Hindi/Hinglish text (see §7) | `src/features/risk_indicators.py`, `src/models/message_model.py` |
+| 23 | **Browser extension** — Chrome/Edge button *Check this job* on LinkedIn, Naukri, Indeed, foundit, Glassdoor, Internshala, Shine, apna; sends the page text only to your local API (`/v1/link`) | `extension/` |
 
 ### Research features (all implemented, tested and runnable from the UI and scripts)
 
@@ -144,6 +151,22 @@ and place it at `data/raw/fake_job_postings.csv`. Uploaded datasets are stored u
 cleaned copies and split assignments go to `data/processed/<dataset_id>/`. Invalid or missing labels are dropped and
 reported — **never converted to "genuine"**. The project never scrapes job sites.
 
+**Indian scam messages** (for chats, SMS, e-mails and Hindi/Hinglish text), in `data/raw/indian_scam/`:
+* [IndiaScam-9](https://huggingface.co/datasets/ArnabSaha1996/indiascam-9) (CC-BY-4.0): 1,829 synthetic training
+  messages in English, Devanagari Hindi and romanised Hinglish, plus **IndiaScam-Bench-2026**, 467 real public Indian
+  SMS (relabelled) and hand-written messages: a different source, so it is a fair test.
+* [tri-fraud-alerts-india](https://huggingface.co/datasets/karanverma19/tri-fraud-alerts-india) (MIT): 150 English,
+  Hindi and Punjabi scam/safe messages, added to training.
+
+`python -m src.models.train_message` downloads both datasets if they are missing, then trains TF-IDF + Logistic Regression, TF-IDF + linear SVM, fine-tuned
+[MuRIL](https://huggingface.co/google/muril-base-cased) (Google's BERT for Indian languages) and their average. Half of
+the bench chooses the model and threshold, and the other half is the final test. Results are in
+`artifacts/message/meta.json`.
+
+Checked and not used: the DIFrauD job-scam set and other Kaggle/Hugging Face "fake job" sets are copies of EMSCAD; the
+Kaggle "10k fake job postings" set has no genuine jobs (and is generated), so it would teach the model the writing
+style of one source instead of what a scam looks like.
+
 ## 8. Installation (Windows PowerShell)
 
 ```powershell
@@ -192,9 +215,14 @@ an independent external score. Measured: XGBoost test AP 0.999 (same-dataset spl
 
 **REST API.** Double-click `start_api.bat` (or `.venv\Scripts\python -m uvicorn api:app --port 8000`) and open
 <http://127.0.0.1:8000/docs> to try every endpoint; Postman can import <http://127.0.0.1:8000/openapi.json>.
-Endpoints: `GET /health`, `POST /v1/job`, `POST /v1/message`, `POST /v1/poster` (image upload, `use_llm=true` adds
+Endpoints: `GET /health`, `POST /v1/job`, `POST /v1/message`, `POST /v1/link` (job-page text + link, used by the extension), `POST /v1/poster` (image upload, `use_llm=true` adds
 the vision LLM), `POST /v1/profile`, `GET /v1/report/{submission_id}.pdf`. Add `?save=false` to score without storing.
 The API listens on this computer only; set `API_KEY` in `.env` to require an `X-API-Key` header.
+
+**Browser extension.** Start the API (above), open `chrome://extensions` (or `edge://extensions`), turn on
+*Developer mode*, choose *Load unpacked* and select the `extension` folder. Open any job on LinkedIn or Naukri and press
+**Check this job** (bottom right). If you set `API_KEY`, enter it in the extension's settings (toolbar icon). The
+extension reads only the page you are looking at and sends it only to `127.0.0.1` / `localhost`.
 
 **Domain age (RDAP/WHOIS).** When a company website is given, its registration date and registrar are looked up via
 public RDAP (rdap.org), the successor of WHOIS. A domain younger than 180 days is a warning sign. Only the domain name
@@ -351,8 +379,14 @@ page with `streamlit.testing`.
 
 * EMSCAD is US-centric job-board data from 2012–2014; performance on today's WhatsApp/Telegram scams, Indian job
   portals or chat conversations is **not validated** (domain shift alone cut AP from 0.86 to 0.71).
-* No labeled Tamil/Hindi/code-mixed dataset was available: language detection works, but fraud scores for such text
-  are unvalidated and routed to review; code-mixed rules are marked experimental.
+* Hindi and Hinglish messages are scored by the Indian scam-message model (TF-IDF + Logistic Regression). On the
+  held-out half of IndiaScam-Bench it catches 87% of scams (96% of job/task scams), but it also flags 27% of genuine
+  messages, mostly bank OTP/KYC alerts that use scam words. Its training data is synthetic (LLM-written); the test set
+  is real but small (234 messages). Tamil, Telugu and other scripts are still unvalidated and routed to review.
+* Community reports are unverified user claims. One false report marks that phone, e-mail, UPI ID or site for
+  everyone; reviewers can see each report on the Evidence timeline.
+* The browser extension finds the job text by page layout; when LinkedIn or Naukri change their pages it falls back to
+  the whole page (menus are then removed by the same cleaner as the Job link page).
 * No independent second fake-job dataset with compatible labels was available offline; Protocol A is fully implemented
   and tested with synthetic data, and Protocol B (domain shift) provides real cross-domain evidence.
 * No labeled real-world poster/screenshot image dataset: the CNN is trained on synthetic posters only, scores at chance

@@ -170,6 +170,17 @@ def add_fraud_report(**fields) -> str:
         return rep.id
 
 
+def reported_as_scam(submission_ids: list[str]) -> set[str]:
+    """Submissions a user reported as a scam or a reviewer confirmed as fraudulent."""
+    if not submission_ids:
+        return set()
+    with session_scope() as s:
+        reported = s.scalars(select(FraudReport.submission_id).where(FraudReport.submission_id.in_(submission_ids)))
+        confirmed = s.scalars(select(ReviewDecision.submission_id).where(
+            ReviewDecision.submission_id.in_(submission_ids), ReviewDecision.decision == "Fraudulent"))
+        return set(reported) | set(confirmed)
+
+
 def reports_for_listing(listing_id: str) -> list[dict]:
     with session_scope() as s:
         rows = s.scalars(select(FraudReport).where(FraudReport.listing_id == listing_id)

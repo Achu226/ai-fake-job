@@ -30,8 +30,9 @@ DISCLAIMER = ("This is an automated risk assessment, not proof of fraud or of le
               "guarantee that an offer is safe.")
 
 ACTIONS = ("Proceed Carefully", "Verify Independently", "Avoid Payment and Verify", "Submit for Review")
-PAYMENT_RULES = {"upfront_payment", "crypto_giftcard", "money_mule", "codemixed_payment"}
-SENSITIVE_RULES = {"sensitive_info_request", "remote_access"}
+PAYMENT_RULES = {"upfront_payment", "crypto_giftcard", "money_mule", "codemixed_payment", "hinglish_payment",
+                 "task_scam"}
+SENSITIVE_RULES = {"sensitive_info_request", "remote_access", "hinglish_documents"}
 
 VERIFICATION_STEPS = {
     "upfront_payment": "Never pay registration, training or equipment fees to get a job; legitimate employers do not charge candidates.",
@@ -46,6 +47,14 @@ VERIFICATION_STEPS = {
     "urgency_pressure": "Take time to verify; pressure to act immediately is a common scam tactic.",
     "unrealistic_pay": "Compare the pay with typical salaries for the role on reputable job portals.",
     "url_shortener": "Expand shortened links with a link-preview tool before opening them.",
+    "brand_free_email": "Find the job on the company's own careers site (type the address yourself, don't use the "
+                        "link you were sent). If it isn't listed there, it isn't real.",
+    "brand_domain_mismatch": "Type the company's official website yourself and check the job and the recruiter's "
+                             "e-mail domain there; never log in or upload documents on a look-alike site.",
+    "community_report": "Do not pay or share documents. Others already reported this contact as a scam; you can "
+                        "also report it at cybercrime.gov.in or by calling 1930.",
+    "placeholder_contact": "Ask for the employer's real name, website and official e-mail; a poster with template "
+                           "contact details cannot be verified and should not receive your CV or documents.",
 }
 GENERAL_STEPS = ["Search the company's registration (e.g. MCA / Companies House) and official website.",
                  "Look up the job on the company's own careers page.",

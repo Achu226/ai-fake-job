@@ -13,9 +13,11 @@ import numpy as np
 import config
 from src.data.preprocessing import single_record_frame
 from src.database import repository as repo
+from src.features.company_check import company_indicators
 from src.features.language import analyze_language
 from src.features.risk_indicators import Indicator, match_rules, structured_indicators
 from src.features.url_features import analyze_domain, extract_urls
+from src.models.message_model import covers, message_score
 from src.models.predict import ModelManager, ModelNotAvailableError
 from src.research import case_matching, evidence_timeline
 from src.research.active_learning import uncertainty_priority
@@ -49,6 +51,35 @@ def _domain_indicators(report) -> list[Indicator]:
     return out
 
 
+COMMUNITY_KINDS = {"email": "e-mail address", "phone": "phone number", "upi": "UPI ID", "domain": "website"}
+
+
+def community_indicators(fingerprints: list[dict]) -> list[Indicator]:
+    """Contacts (phone, e-mail, UPI ID, website) that earlier checks reported as a scam or reviewers confirmed."""
+    from src.features.job_link import JOB_PORTALS
+    from src.features.url_features import URL_SHORTENERS, registered_domain
+
+    common = set(JOB_PORTALS) | URL_SHORTENERS  # shared sites would poison everyone who mentions them
+    fps = [f for f in fingerprints if f["kind"] in COMMUNITY_KINDS
+           and not (f["kind"] == "domain" and registered_domain(f["masked_value"]) in common)]
+    if not fps:
+        return []
+    hits = repo.fingerprints_by_hash([f["keyed_hash"] for f in fps])
+    reported = repo.reported_as_scam(sorted({h["submission_id"] for h in hits}))
+    seen: dict[tuple[str, str], set[str]] = {}  # (kind, masked value) -> reported submissions
+    for h in hits:
+        if h["submission_id"] in reported:
+            seen.setdefault((h["kind"], h["masked_value"]), set()).add(h["submission_id"])
+    if not seen:
+        return []
+    n = len(set().union(*seen.values()))
+    kinds = " and ".join(sorted({COMMUNITY_KINDS[k] for k, _ in seen}))
+    return [Indicator("community_report", "Reported by others", "high",
+                      f"This {kinds} was reported as a scam in {n} earlier check{'s' if n > 1 else ''}.",
+                      [f"{COMMUNITY_KINDS[k]} {v} · {len(s)} report{'s' if len(s) > 1 else ''}"
+                       for (k, v), s in seen.items()])]
+
+
 def build_record(fields: dict, source_type: str) -> dict:
     record = {k: (str(v)[:MAX_INPUT_CHARS] if isinstance(v, str) else v) for k, v in fields.items()}
     record["source_type"] = source_type
@@ -76,50 +107,76 @@ def analyze(fields: dict, source_type: str = "job_form", mode: str | None = None
     structured_known = source_type == "job_form" and all(
         record.get(k) is not None for k in ("has_company_logo", "has_questions", "telecommuting"))
 
+    language = analyze_language(full_text)
     notes, components, score_info = [], {}, None
-    try:
-        res = manager.score(frame, mode, structured_known)
-        score_info = res
-        notes.extend(res.notes)
-        for key, comp in res.components.items():
-            meta = manager.metas[comp["role"]]
-            components[key] = {"raw": float(np.asarray(comp["raw"])[0]), "threshold": float(meta.get("threshold", 0.5)),
-                               "version": comp["version"], "name": comp["name"], "role": comp["role"],
-                               "feature_set": meta.get("feature_set")}
-    except ModelNotAvailableError as exc:
-        notes.append(str(exc))
+    # Chats/SMS and Hindi/Hinglish text go to the message model: on IndiaScam-Bench the EMSCAD job-ad models
+    # caught only ~23% of message scams (and ~30% in Hindi). English job adverts stay with the job-ad models.
+    msg = None
+    if (source_type == "message" or not language.validated_for_model) and covers(language.script_shares):
+        msg = message_score(full_text)
+    if msg:
+        components["msg"] = {"raw": msg["raw"], "threshold": msg["threshold"], "version": msg["version"],
+                             "name": f"Indian scam messages · {msg['name']}", "role": "message", "feature_set": "text"}
+        t = msg["test"]
+        notes.append(f"Scored by the Indian scam-message model (English, Hindi, Hinglish), tested on real Indian "
+                     f"messages: catches {t['recall']:.0%} of scams; {t['false_alarm_rate']:.0%} of genuine "
+                     f"messages are wrongly flagged.")
+    else:
+        try:
+            res = manager.score(frame, mode, structured_known)
+            score_info = res
+            notes.extend(res.notes)
+            for key, comp in res.components.items():
+                meta = manager.metas[comp["role"]]
+                components[key] = {"raw": float(np.asarray(comp["raw"])[0]),
+                                   "threshold": float(meta.get("threshold", 0.5)), "version": comp["version"],
+                                   "name": comp["name"], "role": comp["role"], "feature_set": meta.get("feature_set")}
+        except ModelNotAvailableError as exc:
+            notes.append(str(exc))
 
-    indicators = match_rules(full_text) + structured_indicators(record)
+    indicators = (match_rules(full_text) + structured_indicators(record)
+                  + company_indicators(record.get("company_name"), full_text, record.get("company_website")))
+    company = (record.get("company_name") or "").strip()
+    fingerprints = extract_identifiers(full_text, company or None, record.get("company_domain"))
+    indicators += community_indicators(fingerprints)
     domain_report = None
     if record.get("company_website"):
         domain_report = analyze_domain(record["company_website"], record.get("company_name"),
                                        lookup=settings.get("domain", {}).get("rdap_lookup", False))
         indicators += _domain_indicators(domain_report)
     url_reports = [analyze_domain(u).to_dict() for u in extract_urls(full_text)[:5]]
-    language = analyze_language(full_text)
 
+    if msg:
+        score, threshold, calibrated, version, profile = msg["raw"], msg["threshold"], False, msg["version"], None
+    elif score_info is not None:
+        score, threshold, calibrated = float(score_info.scores[0]), score_info.threshold, bool(score_info.calibrated)
+        version, profile = score_info.model_version, score_info.profile_id
+    else:
+        score, threshold, calibrated, version, profile = None, None, False, "none", None
     decision = decide(
-        None if score_info is None else float(score_info.scores[0]),
-        None if score_info is None else score_info.threshold,
-        bool(score_info and score_info.calibrated), components, indicators, n_words=n_words,
-        language_validated=language.validated_for_model,
-        model_version=score_info.model_version if score_info else "none",
-        profile_id=score_info.profile_id if score_info else None, mode=mode, notes=notes, settings=settings,
+        score, threshold, calibrated, components, indicators, n_words=n_words,
+        language_validated=language.validated_for_model or msg is not None,
+        model_version=version, profile_id=profile, mode="message" if msg else mode, notes=notes, settings=settings,
     ).to_dict()
     for ind in decision["indicators"]:  # never echo raw e-mails / phone numbers / ID numbers back
         ind["evidence"] = [mask_identifiers(e) for e in ind["evidence"]]
-    if language.note:
+    if language.note and not msg:
         decision["notes"].append(language.note)
-    result = {"decision": decision, "components": components, "language": language.to_dict(),
+    lang = language.to_dict()
+    if msg and lang["note"]:
+        lang["note"] = ("English / Hindi / Hinglish text: scored by the Indian scam-message model, which was tested on "
+                        "these languages.")
+    result = {"decision": decision, "components": components, "language": lang,
               "domain": domain_report.to_dict() if domain_report else None, "urls": url_reports,
               "weights": score_info.weights if score_info else {}, "structured_known": structured_known,
               "source_type": source_type, "n_words": n_words}
     if persist:
-        result.update(_persist(record, frame, full_text, decision, components, actor, listing_id, settings))
+        result.update(_persist(record, frame, full_text, decision, components, actor, listing_id, settings,
+                               fingerprints))
     return result
 
 
-def _persist(record, frame, full_text, decision, components, actor, listing_id, settings) -> dict:
+def _persist(record, frame, full_text, decision, components, actor, listing_id, settings, fingerprints) -> dict:
     listing_id = listing_id or make_listing_id(record)
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", listing_id):
         listing_id = make_listing_id(record)
@@ -150,7 +207,6 @@ def _persist(record, frame, full_text, decision, components, actor, listing_id, 
         details={"threshold": decision["threshold"], "notes": decision["notes"], "components": components,
                  "model_agreement": decision["model_agreement"]})
     evidence_timeline.record_analysis(listing_id, sub_id, content_hash, decision, actor, previous)
-    fingerprints = extract_identifiers(full_text, company or None, record.get("company_domain"))
     repo.add_fingerprints(sub_id, fingerprints)
     related = []
     try:

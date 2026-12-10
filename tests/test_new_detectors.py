@@ -4,6 +4,7 @@ import numpy as np
 import pytest
 
 from src.features.poster import find_qr_codes, poster_flags
+from src.features.risk_indicators import match_rules, rule_counts
 from src.llm.ollama import parse_opinion
 from src.social.profile import profile_features, profile_flags
 
@@ -21,6 +22,15 @@ def test_poster_flags_quiet_when_company_site_given():
 def test_poster_flags_shortened_link_is_not_a_company_site():
     flags = poster_flags("Work from home. WhatsApp HR +91 90000 12345\nQR link: http://bit.ly/fast-job-apply")
     assert any("phone number" in f["text"] for f in flags)
+
+
+def test_placeholder_contact_rule():
+    from src.features.risk_indicators import match_rules, rule_counts
+    poster = "WE'RE HIRING! Content writer. SEND YOUR CV TO: +123-456-7890 HELLO@REALLYGREATSITE.COM"
+    assert "placeholder_contact" in {i.rule_id for i in match_rules(poster)}
+    real = "Send your CV to careers@northwind.com or call +1 555 010 2233"
+    assert "placeholder_contact" not in {i.rule_id for i in match_rules(real)}
+    assert "placeholder_contact" not in rule_counts(poster)  # evidence-only: trained models' features unchanged
 
 
 def test_qr_code_is_decoded():
@@ -108,3 +118,42 @@ def test_complaint_pdf_and_summary_mask_identifiers():
     assert complaint_pdf(result).startswith(b"%PDF")
     text = complaint_summary(result)
     assert "Fake" in text and "Asks for a fee" in text and "screenshots" in text
+
+
+@pytest.mark.parametrize("text,rule", [
+    ("Ghar baithe roz 2000 kamaye! Registration fees 499 bharo", "hinglish_payment"),
+    ("Registration fees 499 bharo", "hinglish_easy_money"),
+    ("आधार कार्ड की फोटो भेजें और रजिस्ट्रेशन फीस जमा करें", "hinglish_payment"),
+    ("आधार कार्ड की फोटो भेजें", "hinglish_documents"),
+    ("OTP batao jaldi, bank details bhej do", "hinglish_documents"),
+    ("Abhi register karo, sirf aaj", "hinglish_urgency"),
+    ("Like YouTube videos and earn Rs 150 per task. Prepaid task gives 30% commission", "task_scam"),
+])
+def test_hindi_hinglish_and_task_rules(text, rule):
+    ids = {i.rule_id for i in match_rules(text)}
+    assert (rule in ids) == (text != "Registration fees 499 bharo")
+
+
+def test_hindi_rules_quiet_on_genuine_and_not_model_features():
+    genuine = "Aapka interview kal 11 baje hai. Office address: Infosys, Electronic City. Koi fees nahi hai."
+    assert not {i.rule_id for i in match_rules(genuine)}
+    assert not {"hinglish_payment", "task_scam"} & set(rule_counts("Registration fees 499 bharo. Prepaid task"))
+
+
+def test_task_scam_hinglish_word_order():
+    assert "task_scam" in {i.rule_id for i in match_rules("Sirf YouTube videos like karne hai. Har task pe commission")}
+    assert "task_scam" not in {i.rule_id for i in match_rules("Please like our post and share with friends")}
+
+
+def test_hinglish_amount_then_send_order():
+    ids = lambda t: {i.rule_id for i in match_rules(t)}  # noqa: E731
+    assert "hinglish_payment" in ids("Interview confirm karne ke liye 299 rupaye neha@ybl pe bhej dijiye.")
+    assert "hinglish_payment" not in ids("Aapki salary 25000 rupees har mahine bank me bhej di jayegi.")
+
+
+def test_hinglish_rules_do_not_fire_on_english():
+    text = ("Pay a refundable registration fee of Rs 1500 to confirm your seat. Send your Aadhaar card copy. "
+            "Earn Rs 3000 daily from home. Join today, limited seats.")
+    assert not {i.rule_id for i in match_rules(text)} & {"hinglish_payment", "hinglish_documents",
+                                                          "hinglish_easy_money", "hinglish_urgency"}
+    assert "hinglish_payment" in {i.rule_id for i in match_rules("Fees 500 hai, baad me wapas mil jayega")}

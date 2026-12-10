@@ -14,6 +14,7 @@ artifacts/.privacy_key
 data/raw/*.csv
 data/raw/uploads/
 data/raw/social/
+data/raw/indian_scam/
 data/processed/
 data/external_test/
 data/reviewed_labels/
@@ -27,6 +28,7 @@ artifacts/ml/
 artifacts/dl/
 artifacts/hybrid/
 artifacts/social/
+artifacts/message/
 artifacts/registry.json
 artifacts/runtime_settings.json
 reports/

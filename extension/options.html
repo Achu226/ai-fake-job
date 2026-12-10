@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>FraudShield settings</title>
+  <style>
+    body{font:14px/1.5 system-ui,sans-serif;background:#FBF8F2;color:#222;margin:0;padding:18px;min-width:320px}
+    h1{font-size:17px;margin:0 0 4px} p{color:#555;margin:0 0 12px;font-size:13px}
+    label{display:block;font-weight:600;margin-top:10px} input{width:100%;box-sizing:border-box;padding:8px;
+      border:1px solid #ccc;border-radius:8px;font:inherit;margin-top:4px}
+    button{margin-top:14px;background:#1F3A5F;color:#fff;border:0;border-radius:8px;padding:9px 16px;font:600 14px
+      system-ui;cursor:pointer} #saved{margin-left:8px;color:#4C8A5C}
+  </style>
+</head>
+<body>
+  <h1>FraudShield job check</h1>
+  <p>Open a job on LinkedIn, Naukri, Indeed and others, then press <b>Check this job</b>. The page goes only to the
+    FraudShield API running on this computer.</p>
+  <label for="apiUrl">API address</label>
+  <input id="apiUrl" placeholder="http://127.0.0.1:8000">
+  <label for="apiKey">API key (only if you set API_KEY in .env)</label>
+  <input id="apiKey" type="password" autocomplete="off">
+  <button id="save">Save</button><span id="saved" role="status"></span>
+  <script src="options.js"></script>
+</body>
+</html>

@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field
 import config
 from src.database.connection import init_db
 from src.documents.ocr import run_ocr, tesseract_status
+from src.features.job_link import check_job_link, clean_page_text
 from src.features.poster import find_qr_codes, poster_flags
 from src.llm import ollama
 from src.models.predict import ModelManager
@@ -65,6 +66,11 @@ class MessageIn(BaseModel):
     text: str = Field(min_length=3, max_length=30_000)
     sender: str = Field("", max_length=200)
     channel: str = Field("Other", max_length=40)
+
+
+class LinkIn(BaseModel):
+    url: str = Field("", max_length=2_000)
+    page_text: str = Field(min_length=3, max_length=60_000)
 
 
 class ProfileIn(BaseModel):
@@ -120,6 +126,19 @@ def check_message(msg: MessageIn, mode: Mode = "hybrid", save: bool = True):
     """Check a recruiter e-mail / WhatsApp / Telegram / SMS message."""
     return _run({"description": msg.text, "company_name": msg.sender,
                  "display_title": f"{msg.channel} recruitment message"}, "message", mode, save)
+
+
+@app.post("/v1/link", dependencies=[Depends(api_key)])
+def check_link(page: LinkIn, mode: Mode = "hybrid", save: bool = True):
+    """Check a job page (used by the browser extension): is the link a real portal, then the job text itself.
+    The page text is what the user's own browser shows; nothing is fetched by the server."""
+    link = check_job_link(page.url) if page.url.strip() else None
+    text = clean_page_text(page.page_text)
+    if len(text.split()) < 15:
+        raise HTTPException(422, "Too little job text on this page (open the job's own page and try again)")
+    body = text + (f"\nJob link: {link['url']}" if link and link["valid"] else "")
+    title = f"{link['portal']} job" if link and link["portal"] else "Job from a link"
+    return _run({"description": body, "display_title": title}, "job_form", mode, save) | {"link": link}
 
 
 @app.post("/v1/poster", dependencies=[Depends(api_key)])

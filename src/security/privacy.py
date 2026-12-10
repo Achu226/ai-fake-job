@@ -17,6 +17,8 @@ import config
 
 EMAIL_RE = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 PHONE_RE = re.compile(r"(?<![\w@])\+?\d[\d\s().-]{7,}\d(?!\w)")
+# UPI VPA: handle@bank with no dot after the bank part (that would be an e-mail)
+UPI_RE = re.compile(r"(?<![\w.-])[\w.-]{2,64}@[a-zA-Z][a-zA-Z0-9]{1,31}(?![@\w-]|\.\w)")
 URL_RE = re.compile(r"(https?://[^\s<>\"]+|www\.[^\s<>\"]+)", re.IGNORECASE)
 ID_PATTERNS = {
     "AADHAAR": re.compile(r"\b\d{4}\s?\d{4}\s?\d{4}\b"),
@@ -87,9 +89,14 @@ def mask_phone(phone: str) -> str:
     return f"***{digits[-2:]}" if len(digits) >= 4 else "***"
 
 
+def mask_upi(upi: str) -> str:
+    handle, _, bank = upi.partition("@")
+    return f"{handle[:2]}***@{bank.lower()}"
+
+
 def mask_identifiers(text: str) -> str:
     """Masked view for the UI: keeps the domain of e-mails, last 2 digits of phones."""
-    text = text or ""
+    text = UPI_RE.sub(lambda m: mask_upi(m.group(0)), text or "")
     text = EMAIL_RE.sub(lambda m: mask_email(m.group(0)), text)
     for name, pattern in ID_PATTERNS.items():
         text = pattern.sub(f"[{name}]", text)
@@ -98,7 +105,7 @@ def mask_identifiers(text: str) -> str:
 
 def redact_for_storage(text: str) -> str:
     """Stronger redaction used before storing text: replaces identifiers with type tokens."""
-    text = text or ""
+    text = UPI_RE.sub(lambda m: f"[UPI@{m.group(0).split('@')[-1].lower()}]", text or "")
     text = EMAIL_RE.sub(lambda m: f"[EMAIL@{m.group(0).split('@')[-1].lower()}]", text)
     for name, pattern in ID_PATTERNS.items():
         text = pattern.sub(f"[{name}]", text)
@@ -112,6 +119,9 @@ def extract_identifiers(text: str, company: str | None = None, domain: str | Non
         norm = normalize_email(email)
         items[("email", norm)] = {"kind": "email", "keyed_hash": keyed_hash(norm, "email"),
                                   "masked_value": mask_email(norm)}
+    for upi in UPI_RE.findall(text or ""):
+        norm = upi.lower()
+        items[("upi", norm)] = {"kind": "upi", "keyed_hash": keyed_hash(norm, "upi"), "masked_value": mask_upi(norm)}
     for phone in PHONE_RE.findall(text or ""):
         norm = normalize_phone(phone)
         if len(norm) >= 8:
