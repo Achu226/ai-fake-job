@@ -6,6 +6,7 @@ from __future__ import annotations
 import hmac
 from html import escape
 from pathlib import Path
+from urllib.parse import quote
 
 import streamlit as st
 
@@ -20,7 +21,7 @@ PAGE_SECTIONS = {
     "Model Training": "Models", "Model Evaluation": "Models", "Research Lab": "Models",
     "Review Center": "Investigate", "Scam Evidence Timeline": "Investigate",
     "Privacy-Safe Case Matching": "Investigate", "Reports & Exports": "Admin",
-    "Settings & System Information": "Admin", "Drift Monitor": "Models",
+    "Settings & System Information": "Admin", "Drift Monitor": "Models", "My Checks": "Your history",
 }
 PREDICTION_STYLE = {"Fake": ("v-fake", "pill-bad"), "Genuine": ("v-ok", "pill-ok"),
                     "Needs Review": ("v-warn", "pill-warn")}
@@ -213,9 +214,125 @@ def _verdict_html(d: dict) -> str:
     return f"<div class='verdict-grid'>{main}{risk}{conf}</div>"
 
 
-def render_result(result: dict, text: str | None = None, kind: str = "job advertisement") -> None:
+def route_html(d: dict, route: dict) -> str:
+    fake, n = d["prediction"] == "Fake", route["current"]
+    # the hard headline needs an actual ask (stop 3); before that even a Fake verdict can be a false alarm
+    head = f"You are at stop {n} of 5. Get off here." if fake and n == 3 else (
+        f"{'Likely' if fake else 'Possible'} scam: stop {n} of 5. Check before you go on.")
+    verdict = "Likely fake" if fake else "Not confirmed"
+    items = ""
+    for s in route["stops"]:
+        here = s["state"] == "here"
+        if s["state"] == "next":
+            body = f"<p>{escape(s['ahead'])}</p>"
+        elif s["state"] == "unseen":
+            body = "<p>No sign of this in the text.</p>"
+        elif here:
+            body = "".join(f"<p>{escape(label)}</p>" + (f"<q>{escape(quote)}</q>" if quote else "")
+                           for label, quote in s["items"])
+        else:  # the quotes for earlier stops are in the evidence list below the map
+            body = f"<p>{escape('. '.join(label for label, _ in s['items']))}.</p>"
+        lead = "You are here: " if here else "What often comes next: " if s["state"] == "next" else ""
+        mark = " aria-current='step'" if here else ""
+        items += (f"<li class='{s['state']}'{mark}>"
+                  f"<span class='no'>{s['n']}</span><div class='stop'><b>{lead}{escape(s['title'])}</b>{body}</div></li>")
+    return (f"<div class='route-map'><h2>{head}</h2><p class='sub'>{verdict}, risk {d['risk_score']:.0f} of 100. "
+            f"This is the usual route of a job scam, matched to the words you pasted.</p><ol class='route'>{items}</ol></div>")
+
+
+def _render_route(result: dict, route: dict) -> None:
+    from src.services.ready_messages import friend_warning
+    from src.services.scam_route import receipt_png
+
     d = result["decision"]
-    st.markdown(_verdict_html(d), unsafe_allow_html=True)
+    left, right = st.columns([1.5, 1], gap="large")
+    left.markdown(route_html(d, route), unsafe_allow_html=True)
+    with right:
+        picture = receipt_png(d)
+        st.image(picture, width="stretch", caption="Scam receipt. It holds no names, contacts or message text, so it is "
+                                                   "safe to share.")
+        st.download_button("Save receipt to share", picture, "scam-receipt.png", "image/png", icon=":material/share:",
+                           key=f"receipt_{result.get('submission_id') or id(result)}")
+        warning = friend_warning(d, route)
+        st.link_button("Warn on WhatsApp", "https://wa.me/?text=" + quote(warning), icon=":material/forum:")
+        with st.expander("See or copy the warning"):
+            st.code(warning, language=None, wrap_lines=True)
+
+
+def marked_html(text: str) -> str:
+    """The checked text with the words that triggered a rule marked. Safe to place in markup."""
+    from src.features.risk_indicators import rule_spans
+
+    out, pos = "", 0
+    for start, end, severity in rule_spans(text):
+        out += f"{escape(text[pos:start])}<mark class='{severity}'>{escape(text[start:end])}</mark>"
+        pos = end
+    out += escape(text[pos:])
+    # splitlines, not "\n": any blank line (also \r\r) would end the HTML block and let Markdown parse the rest
+    return f"<div class='marked'>{'<br>'.join(out.splitlines())}</div>"
+
+
+def _render_marked(text: str, fake: bool) -> None:
+    html = marked_html(text)
+    if "<mark" not in html:
+        return
+    st.markdown("#### The words that gave it away" if fake else "#### Words to be careful about")
+    st.markdown("<div class='muted'><mark class='high'>Solid line</mark> strong warning &nbsp; "
+                "<mark class='medium'>dashed line</mark> be careful</div>" + html, unsafe_allow_html=True)
+
+
+def _render_questions(d: dict) -> None:
+    from src.services.ready_messages import recruiter_questions
+
+    message = recruiter_questions(d)
+    if not message:
+        return
+    with st.expander("Not sure? Ask the recruiter these questions", icon=":material/help:",
+                     expanded=d["prediction"] == "Needs Review"):
+        st.code(message, language=None, wrap_lines=True)
+        st.caption("A real recruiter can answer these easily. If they avoid them, rush you or ask for money, stop replying.")
+
+
+def _recovery_help(result: dict) -> None:
+    from src.services.recovery_help import BANK_MESSAGE, help_steps
+
+    key = result.get("submission_id") or "unsaved"
+    with st.container(border=True):
+        st.markdown("#### Already paid or shared your details?")
+        st.caption("Tick what happened to see what to do first. Nothing you tick is saved.")
+        paid = st.checkbox("I paid money", key=f"paid_{key}")
+        shared = st.checkbox("I shared my ID or bank details", key=f"shared_{key}")
+        access = st.checkbox("I shared an OTP or let them control my phone", key=f"access_{key}")
+        steps = help_steps(paid, shared, access)
+        if not steps:
+            return
+        st.markdown("<ol class='steps recovery'>" + "".join(f"<li><b>{escape(t)}</b><br>{escape(x)}</li>" for t, x in steps)
+                    + "</ol>", unsafe_allow_html=True)
+        st.link_button("Open cybercrime.gov.in", "https://cybercrime.gov.in", icon=":material/open_in_new:")
+        if paid:
+            st.markdown("**Message for your bank** (fill in the brackets)")
+            st.code(BANK_MESSAGE, language=None, wrap_lines=True)
+        st.caption("These numbers are for India. Elsewhere, call your bank and the police first. Getting money back is "
+                   "not guaranteed, but reporting fast gives you the best chance.")
+
+
+def render_result(result: dict, text: str | None = None, kind: str = "job advertisement") -> None:
+    from src.services.scam_route import build_route
+
+    d = result["decision"]
+    route = build_route(d)
+    if route:
+        _render_route(result, route)
+    else:
+        st.markdown(_verdict_html(d), unsafe_allow_html=True)
+    if d["prediction"] != "Genuine":
+        _recovery_help(result)
+    if text:
+        _render_marked(text, d["prediction"] == "Fake")
+    _render_questions(d)
+    if route:
+        with st.expander("Scores and model confidence"):
+            st.markdown(_verdict_html(d), unsafe_allow_html=True)
 
     if d["review_reasons"]:
         st.warning("**Why this needs human review:**\n\n" + "\n".join(f"- {r}" for r in d["review_reasons"]))

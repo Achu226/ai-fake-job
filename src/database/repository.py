@@ -81,7 +81,7 @@ def list_predictions(limit: int = 1000) -> list[dict]:
         for pred, sub in rows:
             d = row_to_dict(pred)
             d.update({"listing_id": sub.listing_id, "title": sub.title, "source_type": sub.source_type,
-                      "company_name_masked": sub.company_name_masked})
+                      "company_name_masked": sub.company_name_masked, "redacted_text": sub.redacted_text})
             out.append(d)
         return out
 

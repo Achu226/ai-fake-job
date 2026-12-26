@@ -1,9 +1,14 @@
 """Routing to the Indian scam-message model: chats and Hindi/Hinglish text, never English job adverts."""
+from pathlib import Path
+
 import pytest
+from streamlit.testing.v1 import AppTest
 
 from src.models import message_model
 from src.models.predict import ModelManager
 from src.services import detection_service
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 @pytest.fixture()
@@ -36,6 +41,16 @@ def test_english_job_ad_and_tamil_keep_job_models(trained, fake_msg_model):
     detection_service.analyze({"description": "வேலை வாய்ப்பு உள்ளது, உடனே பதிவு செய்யுங்கள் நன்றி"},
                               "message", "ml", ModelManager(), persist=False)
     assert fake_msg_model == []
+
+
+@pytest.mark.parametrize("button, uses_message_model", [("Check job advert", False), ("Check message", True)])
+def test_home_page_routes_by_kind(trained, fake_msg_model, button, uses_message_model):
+    at = AppTest.from_file(str(ROOT / "app.py"), default_timeout=120).run()
+    at.text_area[0].set_value("We are hiring a Python developer in Pune with three years of experience. "
+                              "Apply on our careers page before Friday.")
+    next(b for b in at.button if b.label == button).click().run()
+    assert not at.exception
+    assert ("msg" in at.session_state["home_result"]["components"]) == uses_message_model
 
 
 def test_covers():

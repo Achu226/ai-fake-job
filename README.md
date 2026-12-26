@@ -12,7 +12,7 @@ posters, WhatsApp/Telegram chats, recruiter profiles and Hindi/Hinglish messages
 ![PyTorch](https://img.shields.io/badge/PyTorch-DistilBERT-EE4C2C?logo=pytorch&logoColor=white)
 ![scikit-learn](https://img.shields.io/badge/scikit--learn-ML-F7931E?logo=scikitlearn&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-REST%20API-009688?logo=fastapi&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-150%20passing-2E7D32)
+![Tests](https://img.shields.io/badge/tests-180%20passing-2E7D32)
 ![Runs offline](https://img.shields.io/badge/runs-100%25%20offline-455A64)
 
 </div>
@@ -159,6 +159,9 @@ its evidence, (c) know when it is unsure, and (d) protect the personal data it h
 | 21 | **Community scam reports** — "This is a scam: report it" on every result; any later check with the same phone, e-mail, UPI ID or website (keyed-hash match, never plain text) gets a high-severity *reported by others* warning. Reviewer-confirmed frauds count too | `src/services/detection_service.py` (`community_indicators`) |
 | 22 | **Hindi / Hinglish** — Devanagari and romanised Hinglish rules (fees, documents/OTP, easy money, urgency) + Telegram task-scam rule, and an Indian scam-message model for chats and Hindi/Hinglish text (see §7) | `src/features/risk_indicators.py`, `src/models/message_model.py` |
 | 23 | **Browser extension** — Chrome/Edge button *Check this job* on LinkedIn, Naukri, Indeed, foundit, Glassdoor, Internshala, Shine, apna; sends the page text only to your local API (`/v1/link`) | `extension/` |
+| 24 | **Scam route map + receipt** — a suspicious result is shown as a five-stop route (bait, shortcut, ask, more demands, gone) with "you are here", plus a PNG receipt to share that holds no names, contacts or message text. Rules can only reach stop 3; stops 4-5 say what often comes next. Never shown for *Genuine* | `src/services/scam_route.py`, `src/ui/components.py` |
+| 25 | **"I already paid" help** — under every result that is not *Genuine*: tick what happened (paid, shared ID/bank details, shared OTP/screen) and get the steps in order (1930, bank, Aadhaar lock, cybercrime.gov.in, proof, refund scams) plus a message for the bank. Fixed text for India; nothing is saved | `src/services/recovery_help.py` |
+| 26 | **Marked words, ready messages, My checks** — the checked text with the trigger words marked; a WhatsApp warning for friends (fixed wording, no personal data); questions to ask the recruiter (not for *Fake*); a searchable history of saved checks | `src/services/ready_messages.py`, `src/features/risk_indicators.py` (`rule_spans`), `pages/17_My_Checks.py` |
 
 ### Research features (all implemented, tested and runnable from the UI and scripts)
 
@@ -431,7 +434,7 @@ hundred reviewed examples — which motivates the active-learning review loop.
 
 ## 13. Testing
 
-`python -m pytest` runs 83 tests in an isolated temporary project (own database, registry and artefacts) covering
+`python -m pytest` runs 180 tests in an isolated temporary project (own database, registry and artefacts) covering
 dataset validation, missing values, leakage-safe splitting, training, prediction outputs, model-loading failures,
 decision rules, invalid uploads, OCR failure handling, database CRUD, review consensus/disputes, timeline consistency,
 cross-dataset evaluation (verifies nothing is fitted on external data), adversarial perturbations, limited-data

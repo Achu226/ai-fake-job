@@ -17,26 +17,30 @@ setup_page("Home", header=False)
 
 st.markdown("<div class='intro'><div class='kicker'>Recruitment fraud check</div>"
             "<h1>Got a job offer that feels too good? Check it before you pay, share or reply.</h1>"
-            "<p>Paste the advert or the recruiter's message below. It is scored by classical ML and a fine-tuned "
-            "DistilBERT model, checked against known scam patterns, and every warning comes with the exact words "
-            "that triggered it.</p></div>", unsafe_allow_html=True)
+            "<p>Paste the advert or the recruiter's message below and choose which it is, so it is scored by the "
+            "right models. It is also checked against known scam patterns, and every warning comes with the exact "
+            "words that triggered it.</p></div>", unsafe_allow_html=True)
 st.write("")
 
 with st.form("quick"):
     text = st.text_area("Job advert or recruiter message", height=150, max_chars=30000, label_visibility="collapsed",
                         placeholder="e.g. “Part-time online job, earn ₹3000 daily. Pay ₹499 registration fee. "
                                     "Contact HR on WhatsApp...”")
-    go = st.form_submit_button("Check it", type="primary", icon=":material/search:")
-if go:
+    # Two buttons because adverts and messages are scored by different models (see detection_service.analyze).
+    with st.container(horizontal=True):
+        advert = st.form_submit_button("Check job advert", type="primary", icon=":material/work:")
+        message = st.form_submit_button("Check message", type="primary", icon=":material/chat:")
+if advert or message:
     if len(text.split()) < 3:
         st.warning("Paste a few sentences so there is something to check.")
     else:
         with st.spinner("Checking..."):
             st.session_state["home_result"] = analyze({"description": text, "display_title": "Quick check"},
-                                                      "message", None, get_manager(), actor())
+                                                      "message" if message else "job_form", None, get_manager(), actor())
             st.session_state["home_text"] = text
+            st.session_state["home_kind"] = "recruiter message" if message else "job advert"
 if st.session_state.get("home_result"):
-    render_result(st.session_state["home_result"], st.session_state.get("home_text"), kind="job advert or recruiter message")
+    render_result(st.session_state["home_result"], st.session_state.get("home_text"), kind=st.session_state["home_kind"])
     st.divider()
 
 st.markdown("#### Or check something specific")
@@ -121,6 +125,7 @@ if latest:
     st.markdown("#### Recent checks")
     st.dataframe(pd.DataFrame(latest)[["created_at", "title", "source_type", "prediction", "risk_score",
                                        "risk_category"]], hide_index=True, width="stretch")
+    st.page_link("pages/17_My_Checks.py", label="See all my checks", icon=":material/history:")
 
 st.markdown("#### How a check works")
 a, b, c = st.columns(3)

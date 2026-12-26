@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import asdict, dataclass, field
+from itertools import groupby
 
 SEVERITY_WEIGHTS = {"high": 0.35, "medium": 0.18, "low": 0.07}
 
@@ -199,7 +200,7 @@ class Indicator:
 
 def _snippet(text: str, start: int, end: int, width: int = 45) -> str:
     lo, hi = max(0, start - width), min(len(text), end + width)
-    snippet = text[lo:hi].replace("\n", " ")
+    snippet = " ".join(text[lo:hi].splitlines())
     return ("…" if lo > 0 else "") + snippet.strip() + ("…" if hi < len(text) else "")
 
 
@@ -222,6 +223,29 @@ def match_rules(text: str, max_evidence: int = 3) -> list[Indicator]:
             found.append(Indicator(rule.rule_id, rule.category, rule.severity, rule.description,
                                    evidence, rule.weak, rule.experimental))
     return found
+
+
+def rule_spans(text: str) -> list[tuple[int, int, str]]:
+    """Non-overlapping (start, end, severity) of the words that triggered a non-weak rule, strongest severity wins."""
+    lowered = text.lower()
+    if len(lowered) != len(text):  # rare letters change length in lower case; the offsets would not line up
+        return []
+    order = ("", "low", "medium", "high")
+    level = [0] * len(text)
+    for rule in RULES + EVIDENCE_RULES:
+        if rule.weak:
+            continue
+        for pattern, case_sensitive in _COMPILED[rule.rule_id]:
+            for m in pattern.finditer(text if case_sensitive else lowered):
+                for i in range(*m.span()):
+                    level[i] = max(level[i], order.index(rule.severity))
+    spans, start = [], 0
+    for value, run in groupby(level):
+        end = start + sum(1 for _ in run)
+        if value:
+            spans.append((start, end, order[value]))
+        start = end
+    return spans
 
 
 def rule_counts(text: str) -> dict[str, int]:

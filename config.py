@@ -20,6 +20,9 @@ try:  # optional .env support
 except Exception:  # pragma: no cover - dotenv is optional
     pass
 
+# transformers 5 downloads and runs optional "kernels" code from the Hub on every model load; this app is offline.
+os.environ.setdefault("USE_HUB_KERNELS", "NO")
+
 APP_NAME = "Hybrid ML-DL Fake Job and Recruitment Fraud Detection Platform"
 APP_VERSION = "1.0.0"
 

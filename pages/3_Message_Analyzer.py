@@ -56,6 +56,7 @@ if st.button("Analyze message", type="primary", disabled=not text.strip()):
         st.session_state["msg_result"] = analyze(
             {"description": text, "company_name": sender, "display_title": f"{channel} recruitment message"},
             "message", None, get_manager(), actor())
+        st.session_state["msg_checked"] = text  # the box can be edited after the check
 if st.session_state.get("msg_result"):
     st.divider()
-    render_result(st.session_state["msg_result"], text, kind=f"{channel} recruitment message")
+    render_result(st.session_state["msg_result"], st.session_state.get("msg_checked"), kind=f"{channel} recruitment message")

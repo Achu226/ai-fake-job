@@ -6,7 +6,8 @@ import streamlit as st
 ASSETS = Path(__file__).resolve().parent / "assets"
 
 PAGES = {
-    "": [st.Page("pages/0_Home.py", title="Home", icon=":material/home:", default=True)],
+    "": [st.Page("pages/0_Home.py", title="Home", icon=":material/home:", default=True),
+         st.Page("pages/17_My_Checks.py", title="My checks", icon=":material/history:")],
     "Check something": [
         st.Page("pages/16_Job_Link.py", title="Job link", icon=":material/link:"),
         st.Page("pages/1_Analyze_Job.py", title="Job advert", icon=":material/work:"),

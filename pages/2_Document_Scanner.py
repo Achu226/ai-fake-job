@@ -57,9 +57,10 @@ with tab_doc:
             st.session_state["scan_analysis"] = analyze(
                 {"title": title, "company_name": company, "description": text, "company_website": website},
                 source, mode, get_manager(), actor())
+            st.session_state["scan_checked"] = text  # the box can be edited after the check
     if st.session_state.get("scan_analysis"):
         st.divider()
-        render_result(st.session_state["scan_analysis"], text, kind="recruitment document or screenshot text")
+        render_result(st.session_state["scan_analysis"], st.session_state.get("scan_checked"), kind="recruitment document or screenshot text")
 
 with tab_logo:
     refs = list_references()
