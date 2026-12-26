@@ -98,16 +98,9 @@ The ranges show two separate training runs. Precision is the share of "fake" fla
 
 ## How it works
 
-```mermaid
-flowchart LR
-    A[Advert, message,<br>link, poster] --> B[Scam rules<br>exact words]
-    A --> C[Models<br>ML + DistilBERT]
-    B --> D{Decision}
-    C --> D
-    D --> E[Fake]
-    D --> F[Needs Review]
-    D --> G[Genuine]
-```
+1. **Scam rules** look for known tricks (fees, ID requests, no interview, look-alike sites) and quote the exact words.
+2. **Models** score the text: classical ML plus DistilBERT for adverts, and a separate Indian model for messages.
+3. **The decision** combines both into **Fake**, **Needs Review** or **Genuine**, with a risk score from 0 to 100.
 
 Rules alone can never say "Fake". If strong warning signs and the models disagree, the result is "Needs Review".
 

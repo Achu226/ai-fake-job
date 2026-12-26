@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-_TMP = Path(tempfile.mkdtemp(prefix="fraudtest_"))
+_TMP = Path(tempfile.mkdtemp(prefix="fraudtest_")).resolve()  # like config.BASE_DIR; CI temp is a short 8.3 path
 os.environ["DATABASE_URL"] = f"sqlite:///{(_TMP / 'test.db').as_posix()}"
 os.environ["PRIVACY_HASH_KEY"] = "unit-test-key"
 os.environ.pop("ADMIN_ACCESS_CODE", None)
