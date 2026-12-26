@@ -130,3 +130,7 @@ Rules alone can never say "Fake". If strong warning signs and the models disagre
 | `docs/` | [Full report](docs/REPORT.md) with method, experiments and datasets |
 
 **Lost money to a job scam in India?** Call **1930** now and report it at [cybercrime.gov.in](https://cybercrime.gov.in).
+
+## License
+
+[MIT](LICENSE) for the code. The datasets have their own licenses, listed in the [full report](docs/REPORT.md#7-dataset).
